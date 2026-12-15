@@ -13,22 +13,18 @@
   }
 </app-page-header>
 
-@if (erro()) {
-  <p class="form-error" role="alert">{{ erro() }}</p>
-}
-@if (info()) {
-  <p class="form-success" role="status">{{ info() }}</p>
-}
+<app-feedback [mensagem]="erro()" />
+<app-feedback tipo="sucesso" [mensagem]="info()" />
 
 <div class="pp-grid pp-grid--4">
   <div class="pp-card">
-    <span class="hint">Recebido (baixado)</span><br /><strong style="font-size: 22px">{{
-      totais().paga | currency: 'BRL'
+    <span class="hint">Recebido (baixado)</span><br /><strong class="pp-value-md">{{
+      totais().recebido | currency: 'BRL'
     }}</strong>
   </div>
   <div class="pp-card">
-    <span class="hint">A receber (em aberto)</span><br /><strong style="font-size: 22px">{{
-      totais().aberta | currency: 'BRL'
+    <span class="hint">A receber (em aberto)</span><br /><strong class="pp-value-md">{{
+      totais().aReceber | currency: 'BRL'
     }}</strong>
   </div>
 </div>
@@ -37,7 +33,7 @@
   <select
     class="pp-input"
     aria-label="Filtrar por situação"
-    (change)="filtro.set($any($event.target).value)"
+    (change)="filtrar($any($event.target).value)"
   >
     <option value="TODAS">Todas</option>
     <option value="ABERTA">Em aberto</option>
@@ -47,7 +43,7 @@
   </select>
 </div>
 
-<div class="pp-card pp-table-wrap">
+<div class="pp-card pp-table-wrap pp-table-wrap--cards">
   <table class="pp-table">
     <thead>
       <tr>
@@ -60,13 +56,13 @@
       </tr>
     </thead>
     <tbody>
-      @for (m of visiveis(); track m.id) {
+      @for (m of lista(); track m.id) {
         <tr>
-          <td>{{ m.clienteNome }}</td>
-          <td>{{ formatar(m.documento) }}</td>
-          <td>{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
-          <td class="num">{{ m.valor | currency: 'BRL' }}</td>
-          <td>
+          <td data-label="Cliente">{{ m.clienteNome }}</td>
+          <td data-label="Documento">{{ formatar(m.documento) }}</td>
+          <td data-label="Vencimento">{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
+          <td data-label="Valor" class="num">{{ m.valor | currency: 'BRL' }}</td>
+          <td data-label="Situação">
             <span class="pp-badge" [class]="'pp-badge ' + classe(m)">{{ rotulo(m) }}</span>
           </td>
           <td class="num">
@@ -75,13 +71,18 @@
                 Dar baixa
               </button>
             }
+            @if (m.podeReenviar) {
+              <button class="pp-btn pp-btn--ghost pp-btn--small" type="button" (click)="reenviar(m)">
+                Reenviar comprovante
+              </button>
+            }
           </td>
         </tr>
       } @empty {
         <tr>
           <td colspan="6" class="pp-empty">
             Nenhuma mensalidade neste mês.
-            @if (isAdmin()) {
+            @if (isAdmin() && filtro() === 'TODAS') {
               Use "Gerar mensalidades do mês".
             }
           </td>
@@ -89,4 +90,11 @@
       }
     </tbody>
   </table>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pagina()"
+    [pageSize]="tamanho()"
+    (page)="mudarPagina($event)"
+    aria-label="Paginação de mensalidades"
+  />
 </div>

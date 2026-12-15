@@ -10,10 +10,11 @@ import { apiErrorMessage } from '../../../core/auth/api-error';
 import { LoginResult } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthPage } from '../../../shared/auth-page/auth-page';
+import { Feedback } from '../../../shared/feedback/feedback';
 
 @Component({
   selector: 'app-login',
-  imports: [
+  imports: [Feedback, 
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

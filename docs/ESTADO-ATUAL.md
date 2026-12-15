@@ -181,10 +181,10 @@ A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sob
 | `POST /auth/logout-all`, `/change-password` | autenticado | Sessões e senha |
 | `POST /auth/mfa/setup`, `/enable`, `/disable` | autenticado | MFA |
 | `GET/POST/PUT /empresas` | autenticado (escrita ADMIN) | Estacionamentos |
-| `GET/POST/PUT /clientes` | autenticado | Mensalistas |
+| `GET/POST/PUT /clientes` (GET paginado, `busca`, `page`, `size`) | autenticado | Mensalistas |
 | `GET/POST /vagas`, `POST /vagas/gerar`, `PATCH /vagas/{id}/status` | autenticado (gerar: ADMIN) | Mapa de vagas |
-| `GET /mensalidades?mes=`, `POST /mensalidades/gerar`, `POST /mensalidades/{id}/cancelar` | autenticado (gerar/cancelar: ADMIN) | Cobranças |
-| `GET /pagamentos`, `POST /pagamentos/baixa`, `POST /pagamentos/conciliacao`, `POST /pagamentos/{id}/confirmar|rejeitar` | autenticado | Baixa e conciliação |
+| `GET /mensalidades?mes=&situacao=` (paginado), `GET /mensalidades/resumo`, `GET /mensalidades/abertas`, `POST /mensalidades/gerar`, `POST /mensalidades/{id}/cancelar` | autenticado (gerar/cancelar: ADMIN) | Cobranças |
+| `GET /pagamentos?status=` (paginado), `POST /pagamentos/comprovante`, `POST /pagamentos/baixa`, `POST /pagamentos/conciliacao`, `POST /pagamentos/{id}/confirmar|rejeitar` | autenticado | Baixa e conciliação |
 | `GET /dashboard?mes=` | autenticado | Painel |
 | `POST /admin/demo` | ADMIN, só com `APP_DEMO_ENABLED=true` | Dados de demonstração |
 | `GET /admin/auditoria` | `ADMIN` | Trilha de auditoria (paginada) |

@@ -6,14 +6,11 @@
   }
 </app-page-header>
 
-@if (erro()) {
-  <p class="form-error" role="alert">{{ erro() }}</p>
-}
+<app-feedback [mensagem]="erro()" />
 
 @if (editando()) {
   <form
-    class="pp-card pp-form"
-    style="margin-bottom: 14px"
+    class="pp-card pp-form pp-mb"
     [formGroup]="form"
     (ngSubmit)="salvar()"
   >
@@ -38,7 +35,7 @@
   </form>
 }
 
-<div class="pp-card pp-table-wrap">
+<div class="pp-card pp-table-wrap pp-table-wrap--cards-sm">
   <table class="pp-table">
     <thead>
       <tr>
@@ -49,11 +46,11 @@
       </tr>
     </thead>
     <tbody>
-      @for (e of lista(); track e.id) {
+      @for (e of visiveis(); track e.id) {
         <tr>
-          <td>{{ e.nome }}</td>
-          <td>{{ formatar(e.cnpj) || '—' }}</td>
-          <td>
+          <td data-label="Nome">{{ e.nome }}</td>
+          <td data-label="CNPJ">{{ formatar(e.cnpj) || '—' }}</td>
+          <td data-label="Situação">
             <span
               class="pp-badge"
               [class.pp-badge--ok]="e.ativa"
@@ -76,4 +73,11 @@
       }
     </tbody>
   </table>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pagina()"
+    [pageSize]="tamanho()"
+    (page)="mudarPagina($event)"
+    aria-label="Paginação de empresas"
+  />
 </div>

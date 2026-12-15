@@ -4,6 +4,7 @@ import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
 import com.jaasielsilva.parkingpro.shared.Fuso;
+import com.jaasielsilva.parkingpro.shared.PageResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,13 @@ public class MensalidadeController {
 
     public record MensalidadeResponse(Long id, Long empresaId, Long clienteId, String clienteNome, String documento,
                                       String competencia, BigDecimal valor, LocalDate vencimento,
-                                      StatusMensalidade status, boolean vencida) {
+                                      StatusMensalidade status, boolean vencida, boolean podeReenviar) {
+    }
+
+    public enum Situacao { TODAS, ABERTA, VENCIDAS, PAGA, CANCELADA }
+
+    /** Totais do mes inteiro, independentes da pagina e do filtro escolhidos. */
+    public record ResumoResponse(BigDecimal recebido, BigDecimal aReceber) {
     }
 
     public record GeracaoResponse(String competencia, int geradas, int jaExistentes) {
@@ -44,19 +51,56 @@ public class MensalidadeController {
         this.clientes = clientes;
     }
 
-    /** Lista as mensalidades da competencia (padrao: mes atual), no formato yyyy-MM. */
+    /** Pagina as mensalidades da competencia (padrao: mes atual), no formato yyyy-MM. */
     @GetMapping
     @Transactional(readOnly = true)
-    public List<MensalidadeResponse> listar(@RequestParam(required = false) String mes) {
+    public PageResponse<MensalidadeResponse> listar(@RequestParam(required = false) String mes,
+                                                    @RequestParam(defaultValue = "TODAS") Situacao situacao,
+                                                    @RequestParam(defaultValue = "0") int page,
+                                                    @RequestParam(defaultValue = "20") int size) {
         YearMonth competencia = parse(mes);
+        StatusMensalidade status = switch (situacao) {
+            case TODAS -> null;
+            case ABERTA, VENCIDAS -> StatusMensalidade.ABERTA;
+            case PAGA -> StatusMensalidade.PAGA;
+            case CANCELADA -> StatusMensalidade.CANCELADA;
+        };
+        var pagina = mensalidades.pagina(competencia.atDay(1), status,
+                situacao == Situacao.VENCIDAS ? Fuso.hoje() : null, PageResponse.pageable(page, size));
+        return PageResponse.of(pagina, responder(competencia, pagina.getContent()));
+    }
+
+    /** Todas as mensalidades em aberto do mes: a conferencia de pagamentos precisa da lista completa. */
+    @GetMapping("/abertas")
+    @Transactional(readOnly = true)
+    public List<MensalidadeResponse> abertas(@RequestParam(required = false) String mes) {
+        YearMonth competencia = parse(mes);
+        return responder(competencia, mensalidades.findByCompetenciaOrderByVencimentoAscIdAsc(competencia.atDay(1))
+                .stream().filter(m -> m.getStatus() == StatusMensalidade.ABERTA).toList());
+    }
+
+    @GetMapping("/resumo")
+    @Transactional(readOnly = true)
+    public ResumoResponse resumo(@RequestParam(required = false) String mes) {
+        var doMes = mensalidades.findByCompetenciaOrderByVencimentoAscIdAsc(parse(mes).atDay(1));
+        return new ResumoResponse(soma(doMes, StatusMensalidade.PAGA), soma(doMes, StatusMensalidade.ABERTA));
+    }
+
+    private static BigDecimal soma(List<Mensalidade> lista, StatusMensalidade status) {
+        return lista.stream().filter(m -> m.getStatus() == status).map(Mensalidade::getValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private List<MensalidadeResponse> responder(YearMonth competencia, List<Mensalidade> lista) {
         Map<Long, Cliente> porId = clientes.findAll().stream().collect(Collectors.toMap(Cliente::getId, Function.identity()));
         LocalDate hoje = Fuso.hoje();
-        return mensalidades.findByCompetenciaOrderByVencimentoAscIdAsc(competencia.atDay(1)).stream().map(m -> {
+        return lista.stream().map(m -> {
             Cliente c = porId.get(m.getClienteId());
             return new MensalidadeResponse(m.getId(), m.getEmpresaId(), m.getClienteId(),
                     c == null ? null : c.getNome(), c == null ? null : c.getDocumento(), competencia.toString(),
                     m.getValor(), m.getVencimento(), m.getStatus(),
-                    m.getStatus() == StatusMensalidade.ABERTA && m.getVencimento().isBefore(hoje));
+                    m.getStatus() == StatusMensalidade.ABERTA && m.getVencimento().isBefore(hoje),
+                    m.getStatus() == StatusMensalidade.PAGA && c != null && c.getEmail() != null);
         }).toList();
     }
 
@@ -90,7 +134,7 @@ public class MensalidadeController {
         Cliente c = clientes.findById(m.getClienteId()).orElse(null);
         return new MensalidadeResponse(m.getId(), m.getEmpresaId(), m.getClienteId(), c == null ? null : c.getNome(),
                 c == null ? null : c.getDocumento(), YearMonth.from(m.getCompetencia()).toString(), m.getValor(),
-                m.getVencimento(), m.getStatus(), false);
+                m.getVencimento(), m.getStatus(), false, false);
     }
 
     static YearMonth parse(String mes) {

@@ -1,0 +1,10 @@
+﻿linha;documento;valor;data;cliente;o que esperar
+2;100.000.475-14;150,00;14/12/2026;Juliana Alves;Baixa automática (CPF e valor exatos)
+3;10000055433;150,00;14/12/2026;Pedro Santos;Baixa automática (CPF sem pontuação)
+4;100.001.108-66;R$ 180,00;13/12/2026;Larissa Pinto;Baixa automática (valor com R$)
+5;100.001.187-85;187,50;14/12/2026;Thiago Araujo;Conferência: pagou com multa (valor diferente)
+6;100.001.742-18;240,00;14/12/2026;Tatiana Melo;Conferência: pagou a menos
+7;999.888.777-66;250,00;14/12/2026;Eduardo Freitas (pago por um parente);Conferência: CPF não cadastrado
+8;***.001.821-**;250,00;14/12/2026;Eduardo Freitas;Erro: CPF mascarado, como alguns bancos mostram
+9;100.000.000-00;150,00;12/12/2026;Maria Silva;Conferência: mensalidade já estava paga
+10;100.000.475-14;150,00;14/12/2026;Juliana Alves;Ignorado: linha repetida

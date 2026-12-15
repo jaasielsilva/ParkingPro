@@ -1,28 +1,33 @@
 import { Component, input } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
 import { APP_CONFIG } from '../../core/config/app-config';
 
-/** Moldura padrao das telas publicas de autenticacao (login, cadastro, recuperacao de senha...). */
+/**
+ * Moldura padrao das telas publicas de autenticacao (login, cadastro, recuperacao de senha...).
+ * Layout dividido: 70% com a marca (esquerda) e 30% com o formulario (direita).
+ * Abaixo de 900px a marca some e o formulario ocupa a tela toda.
+ */
 @Component({
   selector: 'app-auth-page',
-  imports: [MatCardModule],
   template: `
     <main class="auth">
-      <mat-card class="auth__card" appearance="outlined">
-        <div class="auth__logo">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" fill="#3b82f6" />
-            <rect x="14" y="3" width="7" height="7" rx="1.5" fill="#3b82f6" opacity="0.6" />
-            <rect x="3" y="14" width="7" height="7" rx="1.5" fill="#3b82f6" opacity="0.6" />
-            <rect x="14" y="14" width="7" height="7" rx="1.5" fill="#3b82f6" />
-          </svg>
-          <h1 class="auth__title">{{ appName }}</h1>
+      <section class="auth__visual" aria-hidden="true">
+        <img class="auth__brand" src="brand/logo.svg" alt="" />
+        <p class="auth__brand-name">{{ appName }}</p>
+        <p class="auth__tagline">Gestão inteligente de estacionamentos</p>
+      </section>
+
+      <section class="auth__panel">
+        <div class="auth__box">
+          <div class="auth__logo">
+            <img class="auth__logo-mark" src="brand/logo.svg" alt="" />
+            <h1 class="auth__title">{{ appName }}</h1>
+          </div>
+          <p class="auth__subtitle">{{ subtitle() }}</p>
+          <div class="auth__content">
+            <ng-content />
+          </div>
         </div>
-        <p class="auth__subtitle">{{ subtitle() }}</p>
-        <div class="auth__content">
-          <ng-content />
-        </div>
-      </mat-card>
+      </section>
     </main>
   `,
   styles: `
@@ -60,20 +65,50 @@ import { APP_CONFIG } from '../../core/config/app-config';
 
       min-height: 100dvh;
       display: grid;
-      place-items: center;
-      padding: 24px;
-      box-sizing: border-box;
+      grid-template-columns: 70fr 30fr;
       background: var(--auth-bg);
       color: var(--auth-text);
     }
-    .auth__card {
-      width: 100%;
-      max-width: 380px;
+    .auth__visual {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 32px;
+      background: #f3f4f6;
+    }
+    .auth__brand {
+      width: auto;
+      height: min(52dvh, 440px);
+    }
+    .auth__brand-name {
+      margin: 28px 0 0;
+      font-size: 40px;
+      line-height: 1.2;
+      font-weight: 700;
+      color: #3f4043;
+    }
+    .auth__tagline {
+      margin: 14px 0 0;
+      font-size: 16px;
+      color: #6d6e70;
+      text-align: center;
+    }
+    .auth__panel {
+      display: flex;
+      justify-content: center;
+      align-items: center;
       padding: 32px 28px;
+      min-width: 0;
       background: var(--auth-card);
-      border: 1px solid var(--auth-border);
-      border-radius: 12px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+    }
+    .auth__box {
+      width: 100%;
+      max-width: 360px;
+    }
+    .auth__logo-mark {
+      width: auto;
+      height: 40px;
     }
     .auth__logo {
       display: flex;
@@ -94,6 +129,14 @@ import { APP_CONFIG } from '../../core/config/app-config';
       margin: 0 0 20px;
       font-size: 12px;
       color: var(--auth-muted);
+    }
+    @media (max-width: 899.98px) {
+      .auth {
+        grid-template-columns: 1fr;
+      }
+      .auth__visual {
+        display: none;
+      }
     }
   `,
 })

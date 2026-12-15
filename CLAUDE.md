@@ -51,9 +51,13 @@ cd frontend && npx ng test --watch=false && npx ng build
 
 ## Frontend
 - Tela nova: pasta em `features/<nome>`, rota em `app.routes.ts` (filhos do `Shell`), item em `core/navigation/nav-items.ts`.
+- Listagens são paginadas no servidor: a API devolve `PageResponse` (`shared/`), a tela usa `mat-paginator` com o padrão de `core/i18n/paginator-pt.ts` (20 por página); busca, filtros e totais valem para todos os registros, não só para a página.
+- E-mail nunca é enviado direto: passa por `EmailOutbox` (ADR 0007).
+- Avisos e confirmações só pelo `FeedbackService` (`core/feedback/`, SweetAlert2); nunca `alert`/`confirm`/`prompt` do navegador. Erro e sucesso de tela entram por `<app-feedback>` (limpe o sinal antes de cada ação, senão a mesma mensagem não reaparece); `.form-error`/`.form-success` só para conteúdo fixo da página.
 - Chamadas HTTP sempre por `APP_CONFIG.apiBase` (`/api/v1`); o interceptor anexa o token, renova em 401 e marca `X-Requested-With`. **O access token fica só em memória**: não guarde token em `localStorage`/`sessionStorage`. O refresh token é cookie `HttpOnly` (o JS não o vê).
 - Guard e `roles` do menu são só UX; a autorização real é do backend.
 - Tema/cores em `src/styles.scss`. Padrão visual: componentes Angular Material, tokens `--mat-sys-*`, sem cor hardcoded. Classes globais de formulário: `.form-stack`, `.form-error`, `.form-success`, `.form-submit`, `.form-links`.
+- A CSP do nginx não permite estilo inline: não use `style="..."` em template (use classe CSS; `[style.x]` pode). Os `<style>` do Angular passam pelo nonce (`ngCspNonce` no `index.html` + `sub_filter` no `locations.conf`).
 - Não reative a otimização `inlineCritical` do build: ela injeta script inline e quebra a CSP do nginx.
 
 ## Ambiente e armadilhas conhecidas

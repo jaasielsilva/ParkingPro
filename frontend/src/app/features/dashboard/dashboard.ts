@@ -7,11 +7,12 @@ import { ParkingApi } from '../../core/api/parking.api';
 import { Dashboard as DashboardData, StatusVaga, Vaga } from '../../core/api/parking.models';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { PatioMapa } from './patio-mapa/patio-mapa';
+import { Feedback } from '../../shared/feedback/feedback';
 
-/** Painel inicial: vagas, recebido no mes, reconciliacao de pagamentos, ultimos pagamentos e resumo por empresa. */
+/** Painel inicial: vagas, recebido no mes, reconciliacao e ultimos pagamentos. */
 @Component({
   selector: 'app-dashboard',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, MatIconModule, RouterLink, PageHeader, PatioMapa],
+  imports: [Feedback, CurrencyPipe, DatePipe, DecimalPipe, MatIconModule, RouterLink, PageHeader, PatioMapa],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -22,18 +23,6 @@ export class Dashboard implements OnInit {
   protected readonly dados = signal<DashboardData | null>(null);
   protected readonly vagas = signal<Vaga[]>([]);
   protected readonly erro = signal('');
-
-  /** Eixo do grafico: maior valor arredondado para cima (1, 2 ou 5 x 10^n) para o topo ficar "redondo". */
-  protected readonly escala = computed(() => {
-    const max = Math.max(
-      1,
-      ...(this.dados()?.recebimentoDiario ?? []).flatMap((p) => [p.recebido, p.pendente]),
-    );
-    const pot = Math.pow(10, Math.floor(Math.log10(max)));
-    const base = [1, 2, 5, 10].find((m) => m * pot >= max) ?? 10;
-    return base * pot;
-  });
-  protected readonly marcas = computed(() => [1, 0.75, 0.5, 0.25, 0].map((f) => f * this.escala()));
 
   /** Um patio por estacionamento, para o desenho nao misturar empresas. */
   protected readonly patios = computed(() => {
@@ -71,10 +60,6 @@ export class Dashboard implements OnInit {
       this.mes.set(valor);
       this.carregar();
     }
-  }
-
-  protected altura(valor: number): number {
-    return Math.max(valor > 0 ? 2 : 0, (valor / this.escala()) * 100);
   }
 
   private carregar(): void {

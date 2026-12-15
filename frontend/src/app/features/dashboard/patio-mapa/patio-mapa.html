@@ -1,38 +1,27 @@
 @if (patio(); as p) {
-  <div class="controles">
-    <select
-      class="pp-input"
-      aria-label="Estacionamento"
-      (change)="escolher($any($event.target).value)"
-    >
-      @for (o of patios(); track o.empresaId) {
-        <option [value]="o.empresaId" [selected]="o.empresaId === p.empresaId">{{ o.nome }}</option>
-      }
-    </select>
-    @if (totalSetores() > 1) {
-      <div class="setores">
-        <button
-          type="button"
-          class="pp-btn pp-btn--ghost pp-btn--small"
-          aria-label="Setor anterior"
-          [disabled]="setor() === 0"
-          (click)="irPara(setor() - 1)"
-        >
-          ‹
-        </button>
-        <span>Setor {{ setor() + 1 }} de {{ totalSetores() }}</span>
-        <button
-          type="button"
-          class="pp-btn pp-btn--ghost pp-btn--small"
-          aria-label="Próximo setor"
-          [disabled]="setor() === totalSetores() - 1"
-          (click)="irPara(setor() + 1)"
-        >
-          ›
-        </button>
-      </div>
-    }
-  </div>
+  @if (totalSetores() > 1) {
+    <div class="setores">
+      <button
+        type="button"
+        class="pp-btn pp-btn--ghost pp-btn--small"
+        aria-label="Setor anterior"
+        [disabled]="setor() === 0"
+        (click)="irPara(setor() - 1)"
+      >
+        ‹
+      </button>
+      <span>Setor {{ setor() + 1 }} de {{ totalSetores() }}</span>
+      <button
+        type="button"
+        class="pp-btn pp-btn--ghost pp-btn--small"
+        aria-label="Próximo setor"
+        [disabled]="setor() === totalSetores() - 1"
+        (click)="irPara(setor() + 1)"
+      >
+        ›
+      </button>
+    </div>
+  }
 
   <div class="cena">
     <div class="quadro">

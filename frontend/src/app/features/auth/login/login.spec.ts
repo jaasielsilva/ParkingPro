@@ -2,13 +2,16 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FeedbackService } from '../../../core/feedback/feedback.service';
 import { Login } from './login';
 
 describe('Login', () => {
+  const feedback = { erro: vi.fn(), sucesso: vi.fn() };
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: FeedbackService, useValue: feedback }],
     });
   });
 
@@ -44,7 +47,7 @@ describe('Login', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: FeedbackService, useValue: feedback }],
     });
     const off = await render(false);
     expect(off.el.textContent).not.toContain('Criar conta');
@@ -62,7 +65,8 @@ describe('Login', () => {
       .flush({ status: 401, message: 'Credenciais invalidas' }, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
 
-    expect(el.querySelector('[role=alert]')?.textContent).toContain('Credenciais invalidas');
+    fixture.detectChanges();
+    expect(feedback.erro).toHaveBeenCalledWith('Credenciais invalidas');
   });
 
   it('passa para o codigo MFA quando o servidor exige o segundo fator', async () => {

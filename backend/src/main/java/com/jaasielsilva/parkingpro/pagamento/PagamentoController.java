@@ -3,6 +3,7 @@ package com.jaasielsilva.parkingpro.pagamento;
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
+import com.jaasielsilva.parkingpro.shared.PageResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -39,6 +40,9 @@ public class PagamentoController {
     public record BaixaRequest(@NotNull Long mensalidadeId, LocalDate data) {
     }
 
+    public record ComprovanteRequest(@NotNull Long mensalidadeId) {
+    }
+
     public record ConfirmarRequest(@NotNull Long mensalidadeId) {
     }
 
@@ -61,16 +65,26 @@ public class PagamentoController {
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<PagamentoResponse> listar(@RequestParam(required = false) StatusPagamento status) {
-        List<Pagamento> lista = status == null ? pagamentos.findTop200ByOrderByPagoEmDescIdDesc()
-                : pagamentos.findTop200ByStatusOrderByPagoEmDescIdDesc(status);
-        return responder(lista);
+    public PageResponse<PagamentoResponse> listar(@RequestParam(required = false) StatusPagamento status,
+                                                  @RequestParam(defaultValue = "0") int page,
+                                                  @RequestParam(defaultValue = "20") int size) {
+        var pageable = PageResponse.pageable(page, size);
+        var pagina = status == null ? pagamentos.findAllByOrderByPagoEmDescIdDesc(pageable)
+                : pagamentos.findByStatusOrderByPagoEmDescIdDesc(status, pageable);
+        return PageResponse.of(pagina, responder(pagina.getContent()));
     }
 
     @PostMapping("/baixa")
     @ResponseStatus(HttpStatus.CREATED)
     public PagamentoResponse baixa(@AuthenticationPrincipal AuthPrincipal user, @Valid @RequestBody BaixaRequest req) {
         return um(service.baixaManual(req.mensalidadeId(), req.data(), user));
+    }
+
+    @PostMapping("/comprovante")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void reenviarComprovante(@AuthenticationPrincipal AuthPrincipal user,
+                                    @Valid @RequestBody ComprovanteRequest req) {
+        service.reenviarComprovante(req.mensalidadeId(), user);
     }
 
     @PostMapping("/conciliacao")

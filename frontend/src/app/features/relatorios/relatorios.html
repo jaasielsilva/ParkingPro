@@ -8,30 +8,28 @@
   />
 </app-page-header>
 
-@if (erro()) {
-  <p class="form-error" role="alert">{{ erro() }}</p>
-}
+<app-feedback [mensagem]="erro()" />
 
 @if (dados(); as d) {
   <div class="pp-grid pp-grid--4">
     <div class="pp-card">
-      <span class="hint">Recebido no mês</span><br /><strong style="font-size: 26px">{{
+      <span class="hint">Recebido no mês</span><br /><strong class="pp-value-lg">{{
         d.recebido.valor | currency: 'BRL'
       }}</strong>
     </div>
     <div class="pp-card">
-      <span class="hint">Mês anterior</span><br /><strong style="font-size: 26px">{{
+      <span class="hint">Mês anterior</span><br /><strong class="pp-value-lg">{{
         d.recebido.mesAnterior | currency: 'BRL'
       }}</strong>
     </div>
     <div class="pp-card">
-      <span class="hint">Aguardando conferência</span><br /><strong style="font-size: 26px">{{
+      <span class="hint">Aguardando conferência</span><br /><strong class="pp-value-lg">{{
         d.reconciliacao.aguardandoConferencia
       }}</strong>
     </div>
   </div>
 
-  <div class="pp-card pp-table-wrap" style="margin-bottom: 14px">
+  <div class="pp-card pp-table-wrap pp-table-wrap--cards-sm pp-mb">
     <table class="pp-table">
       <thead>
         <tr>
@@ -43,9 +41,9 @@
       <tbody>
         @for (e of d.porEmpresa; track e.empresaId) {
           <tr>
-            <td>{{ e.nome }}</td>
-            <td class="num">{{ e.recebido | currency: 'BRL' }}</td>
-            <td class="num">{{ e.percentual }}%</td>
+            <td data-label="Empresa">{{ e.nome }}</td>
+            <td data-label="Recebido" class="num">{{ e.recebido | currency: 'BRL' }}</td>
+            <td data-label="% do total" class="num">{{ e.percentual }}%</td>
           </tr>
         } @empty {
           <tr>

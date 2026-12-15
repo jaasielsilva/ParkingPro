@@ -10,9 +10,7 @@
   </label>
 </app-page-header>
 
-@if (erro()) {
-  <p class="form-error" role="alert">{{ erro() }}</p>
-}
+<app-feedback [mensagem]="erro()" />
 
 @if (dados(); as d) {
   <section class="pp-grid pp-grid--4" aria-label="Indicadores">
@@ -83,7 +81,6 @@
         <span class="legend">
           <i class="dot dot--free"></i>Livre <i class="dot dot--occ"></i>Ocupada
           <i class="dot dot--res"></i>Reservada
-          <a routerLink="/mapa-vagas">Ver mapa →</a>
         </span>
       </h2>
       @if (patios().length) {
@@ -132,7 +129,7 @@
           <span><mat-icon>credit_card</mat-icon>Últimos Pagamentos</span>
           <a routerLink="/pagamentos">Ver todos →</a>
         </h2>
-        <div class="pp-table-wrap">
+        <div class="pp-table-wrap pp-table-wrap--cards-sm">
           <table class="pp-table">
             <thead>
               <tr>
@@ -145,10 +142,10 @@
             <tbody>
               @for (p of d.ultimosPagamentos; track p.id) {
                 <tr>
-                  <td>{{ p.pagoEm | date: 'dd/MM/yyyy HH:mm' }}</td>
-                  <td>{{ p.clienteNome }}</td>
-                  <td class="num">{{ p.valor | currency: 'BRL' }}</td>
-                  <td>
+                  <td data-label="Data">{{ p.pagoEm | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td data-label="Cliente">{{ p.clienteNome }}</td>
+                  <td data-label="Valor" class="num">{{ p.valor | currency: 'BRL' }}</td>
+                  <td data-label="Status">
                     <span class="pp-badge pp-badge--ok"
                       ><mat-icon class="badge-icon">check_circle</mat-icon>Pago</span
                     >
@@ -166,66 +163,5 @@
     </div>
   </section>
 
-  <section class="pp-grid dash__bottom">
-    <article class="pp-card">
-      <h2 class="pp-card__title">
-        <span><mat-icon>bar_chart</mat-icon>Recebimento do Mês</span>
-        <span class="legend"
-          ><i class="dot dot--blue"></i>Recebido <i class="dot dot--pend"></i>Pendente</span
-        >
-      </h2>
-      <div class="chart" role="img" aria-label="Recebido e pendente por dia">
-        <div class="chart__axis">
-          @for (m of marcas(); track m) {
-            <span>{{ m | currency: 'BRL' : 'symbol' : '1.0-0' }}</span>
-          }
-        </div>
-        <div class="chart__plot">
-          @for (p of d.recebimentoDiario; track p.dia) {
-            <div class="chart__col">
-              <div class="chart__bars">
-                <i
-                  class="bar bar--rec"
-                  [style.height.%]="altura(p.recebido)"
-                  [title]="'Recebido ' + p.recebido"
-                ></i>
-                <i
-                  class="bar bar--pend"
-                  [style.height.%]="altura(p.pendente)"
-                  [title]="'Pendente ' + p.pendente"
-                ></i>
-              </div>
-              <span class="chart__label">{{ p.dia | date: 'dd/MM' }}</span>
-            </div>
-          }
-        </div>
-      </div>
-    </article>
 
-    <article class="pp-card">
-      <h2 class="pp-card__title">
-        <span><mat-icon>apartment</mat-icon>Resumo por Empresa</span>
-        <a routerLink="/empresas">Ver detalhes →</a>
-      </h2>
-      @for (e of d.porEmpresa; track e.empresaId) {
-        <div class="emp">
-          <span class="emp__logo">{{ e.nome.charAt(0) }}</span>
-          <div class="emp__body">
-            <div class="emp__line">
-              <strong>{{ e.nome }}</strong
-              ><strong>{{ e.recebido | currency: 'BRL' }}</strong>
-            </div>
-            <div class="emp__line">
-              <div class="kpi__bar emp__bar">
-                <i class="kpi__bar--blue" [style.width.%]="e.percentual"></i>
-              </div>
-              <span>{{ e.percentual }}%</span>
-            </div>
-          </div>
-        </div>
-      } @empty {
-        <p class="pp-empty">Cadastre uma empresa para ver o resumo.</p>
-      }
-    </article>
-  </section>
 }

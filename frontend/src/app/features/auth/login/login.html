@@ -36,17 +36,14 @@
         </div>
       </div>
 
-      @if (error(); as message) {
+      @if (needsVerification()) {
         <p class="form-error" role="alert">
-          {{ message }}
-          @if (needsVerification()) {
-            <button mat-button type="button" (click)="resendVerification()">Reenviar e-mail de confirmação</button>
-          }
+          {{ error() }}
+          <button mat-button type="button" (click)="resendVerification()">Reenviar e-mail de confirmação</button>
         </p>
       }
-      @if (info(); as message) {
-        <p class="form-success" role="status">{{ message }}</p>
-      }
+      <app-feedback [mensagem]="needsVerification() ? null : error()" />
+      <app-feedback tipo="sucesso" [mensagem]="info()" />
 
       <button mat-flat-button type="submit" class="form-submit" [disabled]="loading()">
         @if (loading()) {
@@ -80,9 +77,7 @@
         />
       </div>
 
-      @if (error(); as message) {
-        <p class="form-error" role="alert">{{ message }}</p>
-      }
+      <app-feedback [mensagem]="error()" />
 
       <button mat-flat-button type="submit" class="form-submit" [disabled]="loading()">
         @if (loading()) {

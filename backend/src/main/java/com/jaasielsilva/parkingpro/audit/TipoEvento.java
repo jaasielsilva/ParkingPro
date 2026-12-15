@@ -22,5 +22,6 @@ public enum TipoEvento {
     /** Baixa (manual ou por planilha) de mensalidade: trilha financeira. Nunca registrar dados sensiveis alem de ids e valor. */
     PAGAMENTO_BAIXA,
     PAGAMENTO_CONFERIDO,
-    CONCILIACAO_IMPORTADA
+    CONCILIACAO_IMPORTADA,
+    COMPROVANTE_REENVIADO
 }

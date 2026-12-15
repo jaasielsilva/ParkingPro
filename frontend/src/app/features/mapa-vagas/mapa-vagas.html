@@ -22,9 +22,7 @@
   }
 </app-page-header>
 
-@if (erro()) {
-  <p class="form-error" role="alert">{{ erro() }}</p>
-}
+<app-feedback [mensagem]="erro()" />
 
 <div class="pp-card barra">
   <div class="filtros" role="group" aria-label="Filtrar por status">

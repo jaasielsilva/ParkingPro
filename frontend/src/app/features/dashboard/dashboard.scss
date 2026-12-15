@@ -126,10 +126,6 @@
   gap: 14px;
 }
 
-.dash__bottom {
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-}
-
 .legend {
   display: inline-flex;
   align-items: center;
@@ -157,13 +153,6 @@
 .dot--res {
   background: var(--pp-yellow);
 }
-.dot--blue {
-  background: var(--pp-blue);
-}
-.dot--pend {
-  background: var(--mat-sys-outline-variant);
-}
-
 .dash__map {
   display: flex;
   flex-direction: column;
@@ -246,106 +235,8 @@
   font-size: 14px;
 }
 
-.chart {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-  height: 230px;
-}
-
-.chart__axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding-bottom: 22px;
-  font-size: 12px;
-  text-align: right;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.chart__plot {
-  display: flex;
-  gap: 10px;
-  border-left: 1px solid var(--mat-sys-outline-variant);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  padding: 0 8px;
-}
-
-.chart__col {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.chart__bars {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 3px;
-}
-
-.bar {
-  display: block;
-  width: 42%;
-  max-width: 34px;
-  border-radius: 3px 3px 0 0;
-}
-
-.bar--rec {
-  background: var(--pp-blue);
-}
-.bar--pend {
-  background: var(--mat-sys-outline-variant);
-}
-
-.chart__label {
-  height: 22px;
-  margin-bottom: -23px;
-  padding-top: 4px;
-  font-size: 12px;
-  text-align: center;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.emp {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.emp__logo {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--pp-blue);
-  border-radius: 8px;
-}
-
-.emp__body {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.emp__line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.emp__bar {
-  grid-column: auto;
-  flex: 1 1 auto;
-}
-
 @media (max-width: 1100px) {
-  .dash__row,
-  .dash__bottom {
+  .dash__row {
     grid-template-columns: minmax(0, 1fr);
   }
 }

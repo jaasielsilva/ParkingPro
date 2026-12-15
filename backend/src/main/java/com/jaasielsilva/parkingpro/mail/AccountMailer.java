@@ -10,19 +10,19 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * E-mails de conta. Metodos @Async: o envio nao atrasa a resposta (e o tempo de resposta nao revela se o
- * e-mail existe). Erros de envio sao logados, nunca propagados ao usuario.
+ * E-mails de conta. Metodos @Async: gravar na outbox nao atrasa a resposta (e o tempo de resposta nao revela se o
+ * e-mail existe). O envio e as novas tentativas ficam com o {@link OutboxDispatcher}.
  */
 @Component
 public class AccountMailer {
 
     private static final Logger log = LoggerFactory.getLogger(AccountMailer.class);
 
-    private final EmailSender sender;
+    private final EmailOutbox outbox;
     private final String baseUrl;
 
-    public AccountMailer(EmailSender sender, AppProperties props) {
-        this.sender = sender;
+    public AccountMailer(EmailOutbox outbox, AppProperties props) {
+        this.outbox = outbox;
         this.baseUrl = props.baseUrl().replaceAll("/+$", "");
     }
 
@@ -48,9 +48,9 @@ public class AccountMailer {
 
     private void safe(String to, String subject, String body) {
         try {
-            sender.send(to, subject, body);
+            outbox.enfileirar(null, to, subject, body);
         } catch (RuntimeException ex) {
-            log.error("Falha ao enviar e-mail '{}'", subject, ex);
+            log.error("Falha ao enfileirar e-mail '{}'", subject, ex);
         }
     }
 }

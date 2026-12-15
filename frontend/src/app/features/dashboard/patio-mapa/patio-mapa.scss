@@ -6,19 +6,11 @@
   container-type: inline-size;
 }
 
-.controles,
 .setores {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-}
-
-.controles {
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-.setores {
   font-size: 13px;
   font-weight: 600;
 }
