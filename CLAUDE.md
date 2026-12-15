@@ -34,6 +34,9 @@ cd frontend && npm start                            # dev em :4200 com proxy /ap
 cd frontend && npx ng test --watch=false && npx ng build
 ```
 
+## Produção
+`push` na `main` publica em https://parkingpro.erpcorporativo.cloud depois de a esteira passar (ver `deploy/vps/README.md`).
+
 ## Regras do projeto
 1. **Não use Flyway/Liquibase.** O schema muda por script SQL novo em `database/scripts/`, revisado em PR.
 2. **Nunca edite um script já publicado.** `apply.sh` detecta mudança de checksum e falha. Crie o próximo número.

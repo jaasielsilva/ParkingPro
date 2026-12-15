@@ -93,3 +93,45 @@ jobs:
               aquasec/trivy:0.58.0 image --no-progress --scanners vuln --severity HIGH,CRITICAL \
               --ignore-unfixed --ignorefile /ignore.yaml --exit-code 1 "$img"
           done
+
+  # Publica na producao. So roda em push na main e so se todos os jobs acima passarem.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, database-scripts, docker-build]
+    runs-on: ubuntu-latest
+    # Uma publicacao por vez; nunca cancelar uma no meio.
+    concurrency:
+      group: producao
+      cancel-in-progress: false
+    environment:
+      name: producao
+      url: https://parkingpro.erpcorporativo.cloud
+    env:
+      HOST: parkingpro.erpcorporativo.cloud
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar SSH
+        env:
+          CHAVE: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [ -n "$CHAVE" ] && [ -n "$KNOWN_HOSTS" ] || { echo "Faltam os segredos DEPLOY_SSH_KEY e DEPLOY_KNOWN_HOSTS"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CHAVE" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      # O servidor faz o backup do banco antes de trocar os arquivos (ver deploy/vps/publicar.sh).
+      - name: Enviar e instalar
+        run: |
+          git archive --format=tar "$GITHUB_SHA" \
+            | ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "root@$HOST" "$GITHUB_SHA"
+      - name: Conferir o site e a API
+        run: |
+          for i in $(seq 1 30); do
+            site=$(curl -s -o /dev/null -w '%{http_code}' "https://$HOST/")
+            # Sem login a API tem de responder 401: prova que o backend subiu.
+            api=$(curl -s -o /dev/null -w '%{http_code}' "https://$HOST/api/v1/clientes")
+            echo "site=$site api=$api"
+            [ "$site" = 200 ] && [ "$api" = 401 ] && exit 0
+            sleep 10
+          done
+          exit 1
