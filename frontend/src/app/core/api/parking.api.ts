@@ -79,6 +79,10 @@ export class ParkingApi {
         .set('size', size),
     });
   }
+  /** Todas as mensalidades em aberto, de qualquer mes (usada na conferencia de pagamentos). */
+  mensalidadesEmAberto(): Observable<Mensalidade[]> {
+    return this.http.get<Mensalidade[]>(`${this.base}/mensalidades/em-aberto`);
+  }
   mensalidadesAbertas(mes: string): Observable<Mensalidade[]> {
     return this.http.get<Mensalidade[]>(`${this.base}/mensalidades/abertas`, {
       params: new HttpParams().set('mes', mes),

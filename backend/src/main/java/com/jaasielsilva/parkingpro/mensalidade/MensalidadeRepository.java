@@ -20,6 +20,8 @@ public interface MensalidadeRepository extends TenantScopedRepository<Mensalidad
     Page<Mensalidade> pagina(@Param("competencia") LocalDate competencia, @Param("status") StatusMensalidade status,
                              @Param("vencidasAte") LocalDate vencidasAte, Pageable pageable);
 
+    List<Mensalidade> findByStatusOrderByCompetenciaAscVencimentoAscIdAsc(StatusMensalidade status);
+
     boolean existsByClienteIdAndCompetencia(Long clienteId, LocalDate competencia);
 
     /** Em aberto de um cliente, mais antigas primeiro: a baixa por planilha quita sempre a mais antiga que bate o valor. */

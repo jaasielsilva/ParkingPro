@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -99,13 +100,107 @@ class PagamentoServiceTest {
 
     @Test
     void linhaRepetidaNaoGeraNovoPagamento() {
-        when(pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(eq("12345678909"), any(), any())).thenReturn(true);
+        when(pagamentos.countByDocumentoInformadoAndValorAndPagoEmAndStatusNot(eq("12345678909"), any(), any(),
+                eq(StatusPagamento.REJEITADO))).thenReturn(1L);
 
         var r = service.conciliar("12345678909;150,00;10/12/2026", user);
 
         assertThat(r.duplicados()).isEqualTo(1);
         assertThat(r.baixados()).isZero();
         assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+    }
+
+    @Test
+    void doisPagamentosIguaisNoMesmoDiaEntramOsDois() {
+        Mensalidade novembro = new Mensalidade(10L, 1L, LocalDate.of(2026, 11, 1), new BigDecimal("150.00"), LocalDate.of(2026, 11, 5));
+        when(mensalidades.findByClienteIdAndStatusOrderByCompetenciaAsc(any(), eq(StatusMensalidade.ABERTA)))
+                .thenReturn(List.of(novembro, mensalidade))
+                .thenReturn(List.of(mensalidade));
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026\n12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.baixados()).isEqualTo(2);
+        assertThat(r.duplicados()).isZero();
+        assertThat(novembro.getStatus()).isEqualTo(StatusMensalidade.PAGA);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.PAGA);
+    }
+
+    @Test
+    void reenviarOArquivoNaoDuplicaMesmoComDuasLinhasIguais() {
+        when(pagamentos.countByDocumentoInformadoAndValorAndPagoEmAndStatusNot(eq("12345678909"), any(), any(),
+                eq(StatusPagamento.REJEITADO))).thenReturn(2L);
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026\n12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.duplicados()).isEqualTo(2);
+        assertThat(r.baixados()).isZero();
+        verify(pagamentos, never()).save(any());
+    }
+
+    @Test
+    void pagamentoRejeitadoNaoBloqueiaANovaImportacao() {
+        // A contagem ignora os REJEITADOS: sem outro pagamento valido, a linha e processada de novo.
+        var r = service.conciliar("12345678909;150,00;10/12/2026", user);
+
+        verify(pagamentos).countByDocumentoInformadoAndValorAndPagoEmAndStatusNot(eq("12345678909"), any(), any(),
+                eq(StatusPagamento.REJEITADO));
+        assertThat(r.baixados()).isEqualTo(1);
+    }
+
+    @Test
+    void confirmarBaixaAMensalidadeDoMesmoCliente() {
+        Pagamento p = emConferencia("150.00", 1L);
+        when(pagamentos.findById(5L)).thenReturn(Optional.of(p));
+        when(mensalidades.findById(9L)).thenReturn(Optional.of(mensalidade));
+
+        service.confirmar(5L, 9L, user);
+
+        assertThat(p.getStatus()).isEqualTo(StatusPagamento.CONFIRMADO);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.PAGA);
+    }
+
+    @Test
+    void confirmarRecusaMensalidadeDeOutroCliente() {
+        Pagamento p = emConferencia("150.00", 2L);
+        when(pagamentos.findById(5L)).thenReturn(Optional.of(p));
+        when(mensalidades.findById(9L)).thenReturn(Optional.of(mensalidade));
+
+        assertThatThrownBy(() -> service.confirmar(5L, 9L, user)).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("outro cliente");
+        assertThat(p.getStatus()).isEqualTo(StatusPagamento.EM_CONFERENCIA);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+    }
+
+    @Test
+    void confirmarRecusaValorMenorQueOCobrado() {
+        Pagamento p = emConferencia("50.00", null);
+        when(pagamentos.findById(5L)).thenReturn(Optional.of(p));
+        when(mensalidades.findById(9L)).thenReturn(Optional.of(mensalidade));
+
+        assertThatThrownBy(() -> service.confirmar(5L, 9L, user)).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("menor");
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+    }
+
+    @Test
+    void confirmarPagamentoDeDocumentoDesconhecidoVinculaOCliente() {
+        Pagamento p = emConferencia("150.00", null);
+        when(pagamentos.findById(5L)).thenReturn(Optional.of(p));
+        when(mensalidades.findById(9L)).thenReturn(Optional.of(mensalidade));
+
+        service.confirmar(5L, 9L, user);
+
+        assertThat(p.getClienteId()).isEqualTo(1L);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.PAGA);
+    }
+
+    private static Pagamento emConferencia(String valor, Long clienteId) {
+        Pagamento p = new Pagamento(new BigDecimal(valor), java.time.Instant.now(), OrigemPagamento.PLANILHA,
+                StatusPagamento.EM_CONFERENCIA, "12345678909", "x", 1L);
+        if (clienteId != null) {
+            p.vincular(10L, clienteId, null);
+        }
+        return p;
     }
 
     @Test

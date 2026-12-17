@@ -594,6 +594,12 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.aReceber").value(450.0)).andExpect(jsonPath("$.recebido").value(0));
         mvc.perform(get("/api/v1/mensalidades/abertas?mes=2020-01").header("Authorization", auth))
                 .andExpect(jsonPath("$.length()").value(3));
+        // Em aberto de todos os meses, so do proprio tenant (a conferencia de pagamentos usa esta lista).
+        mvc.perform(get("/api/v1/mensalidades/em-aberto").header("Authorization", auth))
+                .andExpect(jsonPath("$.length()").value(3)).andExpect(jsonPath("$[0].competencia").value("2020-01"));
+        Tokens outro = login(registerAndVerify(email()), PASSWORD);
+        mvc.perform(get("/api/v1/mensalidades/em-aberto").header("Authorization", "Bearer " + outro.access()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/v1/pagamentos?size=2").header("Authorization", auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
     }

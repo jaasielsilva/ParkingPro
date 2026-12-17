@@ -23,7 +23,9 @@ public interface PagamentoRepository extends TenantScopedRepository<Pagamento> {
 
     long countByStatus(StatusPagamento status);
 
-    boolean existsByDocumentoInformadoAndValorAndPagoEm(String documento, BigDecimal valor, Instant pagoEm);
+    /** Quantos pagamentos ja entraram com este documento, valor e data (rejeitados nao contam: podem ser reimportados). */
+    long countByDocumentoInformadoAndValorAndPagoEmAndStatusNot(String documento, BigDecimal valor, Instant pagoEm,
+                                                                StatusPagamento status);
 
     @Query("select coalesce(sum(p.valor), 0) from Pagamento p "
             + "where p.status = com.jaasielsilva.parkingpro.pagamento.StatusPagamento.CONFIRMADO and p.pagoEm >= :de and p.pagoEm < :ate")

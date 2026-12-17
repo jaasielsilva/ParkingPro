@@ -6,8 +6,20 @@ import { PROVIDE_PAGINACAO } from '../../core/i18n/paginator-pt';
 import { Pagamentos } from './pagamentos';
 
 describe('Pagamentos', () => {
-  const pendente = { id: 7, clienteId: null, valor: 250, pagoEm: '2026-12-14T03:00:00Z', status: 'EM_CONFERENCIA' };
-  const pagina = (content: unknown[]) => ({ content, page: 0, size: 20, totalElements: content.length, totalPages: 1 });
+  const pendente = {
+    id: 7,
+    clienteId: null,
+    valor: 250,
+    pagoEm: '2026-12-14T03:00:00Z',
+    status: 'EM_CONFERENCIA',
+  };
+  const pagina = (content: unknown[]) => ({
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: 1,
+  });
 
   async function clicarRejeitar(resposta: string | null) {
     const feedback = { perguntar: vi.fn().mockResolvedValue(resposta), sucesso: vi.fn() };
@@ -25,7 +37,7 @@ describe('Pagamentos', () => {
     for (const r of http.match((q) => q.url === '/api/v1/pagamentos')) {
       r.flush(pagina(r.request.params.has('status') ? [pendente] : []));
     }
-    http.expectOne((q) => q.url === '/api/v1/mensalidades/abertas').flush([]);
+    http.expectOne((q) => q.url === '/api/v1/mensalidades/em-aberto').flush([]);
     fixture.detectChanges();
 
     const botoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
@@ -38,6 +50,42 @@ describe('Pagamentos', () => {
     const http = await clicarRejeitar('pago em duplicidade');
     const req = http.expectOne('/api/v1/pagamentos/7/rejeitar');
     expect(req.request.body).toEqual({ motivo: 'pago em duplicidade' });
+  });
+
+  it('oferece mensalidades de qualquer mes com valor ate o pago, inclusive de documento nao cadastrado', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        PROVIDE_PAGINACAO,
+        { provide: FeedbackService, useValue: { sucesso: vi.fn() } },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Pagamentos);
+    fixture.detectChanges();
+    for (const r of http.match((q) => q.url === '/api/v1/pagamentos')) {
+      r.flush(pagina(r.request.params.has('status') ? [pendente] : []));
+    }
+    const m = (id: number, competencia: string, valor: number) => ({
+      id,
+      clienteId: id,
+      clienteNome: 'Cliente ' + id,
+      competencia,
+      valor,
+      status: 'ABERTA',
+    });
+    http
+      .expectOne((q) => q.url === '/api/v1/mensalidades/em-aberto')
+      .flush([m(1, '2026-10', 250), m(2, '2026-12', 300)]);
+    fixture.detectChanges();
+
+    const opcoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')]
+      .map((o) => o.textContent?.trim())
+      .filter((t) => t && !t.startsWith('Quitar'));
+    expect(opcoes).toHaveLength(1);
+    expect(opcoes[0]).toContain('2026-10');
+    expect(opcoes[0]).toContain('Cliente 1');
   });
 
   it('nao rejeita quando o alerta e cancelado', async () => {

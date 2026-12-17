@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { formatarDocumento, mensagemDeErro, mesAtual } from '../../core/api/format';
+import { formatarDocumento, mensagemDeErro } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
 import { Conciliacao, Mensalidade, Pagamento } from '../../core/api/parking.models';
 import { TAMANHO_PAGINA } from '../../core/i18n/paginator-pt';
@@ -71,9 +71,14 @@ export class Pagamentos implements OnInit {
     });
   }
 
-  /** Mensalidades em aberto do cliente do pagamento (so as dele), para o operador escolher qual foi quitada. */
+  /**
+   * Mensalidades que o pagamento pode quitar, de qualquer mes: as do proprio cliente (ou de qualquer cliente, se o
+   * documento nao foi reconhecido) com valor ate o pago. O backend aplica a mesma regra.
+   */
   protected opcoes(p: Pagamento): Mensalidade[] {
-    return this.abertas().filter((m) => m.clienteId === p.clienteId);
+    return this.abertas().filter(
+      (m) => (p.clienteId == null || m.clienteId === p.clienteId) && m.valor <= p.valor,
+    );
   }
 
   protected confirmar(p: Pagamento, select: HTMLSelectElement): void {
@@ -128,8 +133,8 @@ export class Pagamentos implements OnInit {
       this.pendentes.set(p.content);
       this.totalPendentes.set(p.totalElements);
       if (p.content.length) {
-        // As mensalidades em aberto do mes corrente bastam para o caso comum.
-        this.api.mensalidadesAbertas(mesAtual()).subscribe((m) => this.abertas.set(m));
+        // Todos os meses: pagamento atrasado tambem precisa achar a mensalidade que quita.
+        this.api.mensalidadesEmAberto().subscribe((m) => this.abertas.set(m));
       }
     });
   }

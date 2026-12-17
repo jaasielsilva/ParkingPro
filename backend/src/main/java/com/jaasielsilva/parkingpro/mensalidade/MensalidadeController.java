@@ -67,16 +67,23 @@ public class MensalidadeController {
         };
         var pagina = mensalidades.pagina(competencia.atDay(1), status,
                 situacao == Situacao.VENCIDAS ? Fuso.hoje() : null, PageResponse.pageable(page, size));
-        return PageResponse.of(pagina, responder(competencia, pagina.getContent()));
+        return PageResponse.of(pagina, responder(pagina.getContent()));
     }
 
-    /** Todas as mensalidades em aberto do mes: a conferencia de pagamentos precisa da lista completa. */
+    /** Mensalidades em aberto de um mes (padrao: mes atual). */
     @GetMapping("/abertas")
     @Transactional(readOnly = true)
     public List<MensalidadeResponse> abertas(@RequestParam(required = false) String mes) {
         YearMonth competencia = parse(mes);
-        return responder(competencia, mensalidades.findByCompetenciaOrderByVencimentoAscIdAsc(competencia.atDay(1))
+        return responder(mensalidades.findByCompetenciaOrderByVencimentoAscIdAsc(competencia.atDay(1))
                 .stream().filter(m -> m.getStatus() == StatusMensalidade.ABERTA).toList());
+    }
+
+    /** Todas as mensalidades em aberto, de qualquer mes: a conferencia precisa achar tambem as atrasadas. */
+    @GetMapping("/em-aberto")
+    @Transactional(readOnly = true)
+    public List<MensalidadeResponse> emAberto() {
+        return responder(mensalidades.findByStatusOrderByCompetenciaAscVencimentoAscIdAsc(StatusMensalidade.ABERTA));
     }
 
     @GetMapping("/resumo")
@@ -91,13 +98,14 @@ public class MensalidadeController {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private List<MensalidadeResponse> responder(YearMonth competencia, List<Mensalidade> lista) {
+    private List<MensalidadeResponse> responder(List<Mensalidade> lista) {
         Map<Long, Cliente> porId = clientes.findAll().stream().collect(Collectors.toMap(Cliente::getId, Function.identity()));
         LocalDate hoje = Fuso.hoje();
         return lista.stream().map(m -> {
             Cliente c = porId.get(m.getClienteId());
             return new MensalidadeResponse(m.getId(), m.getEmpresaId(), m.getClienteId(),
-                    c == null ? null : c.getNome(), c == null ? null : c.getDocumento(), competencia.toString(),
+                    c == null ? null : c.getNome(), c == null ? null : c.getDocumento(),
+                    YearMonth.from(m.getCompetencia()).toString(),
                     m.getValor(), m.getVencimento(), m.getStatus(),
                     m.getStatus() == StatusMensalidade.ABERTA && m.getVencimento().isBefore(hoje),
                     m.getStatus() == StatusMensalidade.PAGA && c != null && c.getEmail() != null);

@@ -21,7 +21,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Regras de baixa de pagamento: manual, por planilha (reconhecimento automatico) e conferencia dos nao reconhecidos. */
@@ -78,9 +80,17 @@ public class PagamentoService {
         int conferencia = 0;
         int duplicados = 0;
         BigDecimal total = BigDecimal.ZERO;
+        // Idempotencia por contagem: a N-esima linha igual (documento + valor + data) so e duplicada se ja existirem
+        // N pagamentos iguais. Assim reenviar o arquivo nao duplica, e dois Pix iguais no mesmo dia entram os dois.
+        Map<String, Long> existentes = new HashMap<>();
+        Map<String, Integer> vistas = new HashMap<>();
         for (PlanilhaParser.Linha l : lida.linhas()) {
             Instant pagoEm = Fuso.inicioDoDia(l.data());
-            if (pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(l.documento(), l.valor(), pagoEm)) {
+            String chave = l.documento() + "|" + l.valor().toPlainString() + "|" + pagoEm;
+            long jaImportadas = existentes.computeIfAbsent(chave, k -> pagamentos
+                    .countByDocumentoInformadoAndValorAndPagoEmAndStatusNot(l.documento(), l.valor(), pagoEm,
+                            StatusPagamento.REJEITADO));
+            if (vistas.merge(chave, 1, Integer::sum) <= jaImportadas) {
                 duplicados++;
                 continue;
             }
@@ -112,12 +122,21 @@ public class PagamentoService {
                 lida.erros().stream().map(e -> new ErroLinha(e.linha(), e.motivo())).toList());
     }
 
-    /** Operador confirma um pagamento em conferencia, escolhendo a mensalidade que ele quita. */
+    /**
+     * Operador confirma um pagamento em conferencia, escolhendo a mensalidade que ele quita. A mensalidade precisa ser
+     * do mesmo cliente do pagamento (quando o documento foi reconhecido) e o valor pago nao pode ser menor que o cobrado.
+     */
     @Transactional
     public Pagamento confirmar(Long pagamentoId, Long mensalidadeId, AuthPrincipal user) {
         Pagamento p = pagamentos.findById(pagamentoId).orElseThrow(() -> BusinessException.notFound("Pagamento nao encontrado"));
         Mensalidade m = mensalidades.findById(mensalidadeId)
                 .orElseThrow(() -> BusinessException.badRequest("Mensalidade invalida"));
+        if (p.getClienteId() != null && !p.getClienteId().equals(m.getClienteId())) {
+            throw BusinessException.badRequest("A mensalidade escolhida e de outro cliente");
+        }
+        if (p.getValor().compareTo(m.getValor()) < 0) {
+            throw BusinessException.badRequest("O valor pago e menor que o da mensalidade");
+        }
         p.confirmar("Conferido manualmente");
         m.baixar(p.getPagoEm());
         p.vincular(m.getEmpresaId(), m.getClienteId(), m.getId());
