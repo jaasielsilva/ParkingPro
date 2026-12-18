@@ -6,6 +6,8 @@ import { mensagemDeErro } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
 import { Empresa, ResumoVagas, StatusVaga, Vaga } from '../../core/api/parking.models';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { FeedbackService } from '../../core/feedback/feedback.service';
+import { Feedback } from '../../shared/feedback/feedback';
 
 const VAGAS_POR_FILEIRA = 10;
 const VAGAS_POR_BLOCO = VAGAS_POR_FILEIRA * 2;
@@ -23,12 +25,13 @@ interface Bloco {
  */
 @Component({
   selector: 'app-mapa-vagas',
-  imports: [MatIconModule, MatMenuModule, PageHeader],
+  imports: [Feedback, MatIconModule, MatMenuModule, PageHeader],
   templateUrl: './mapa-vagas.html',
   styleUrl: './mapa-vagas.scss',
 })
 export class MapaVagas implements OnInit {
   private readonly api = inject(ParkingApi);
+  private readonly feedback = inject(FeedbackService);
   private readonly auth = inject(AuthService);
 
   protected readonly opcoes: { status: StatusVaga; rotulo: string; icone: string }[] = [
@@ -111,8 +114,12 @@ export class MapaVagas implements OnInit {
 
   protected definir(v: Vaga, status: StatusVaga): void {
     if (v.status === status) return;
+    this.erro.set('');
     this.api.alterarVaga(v.id, status).subscribe({
-      next: () => this.carregar(),
+      next: () => {
+        void this.feedback.sucesso(`Vaga ${v.codigo} atualizada`);
+        this.carregar();
+      },
       error: (e) => this.erro.set(mensagemDeErro(e)),
     });
   }
@@ -120,8 +127,12 @@ export class MapaVagas implements OnInit {
   protected gerar(): void {
     const id = this.empresaId();
     if (!id) return;
+    this.erro.set('');
     this.api.gerarVagas(id, this.quantidade()).subscribe({
-      next: () => this.carregar(),
+      next: () => {
+        void this.feedback.sucesso('Vagas criadas');
+        this.carregar();
+      },
       error: (e) => this.erro.set(mensagemDeErro(e)),
     });
   }

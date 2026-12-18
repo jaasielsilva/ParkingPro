@@ -1,4 +1,4 @@
--- 012_create_atendimento.sql
+-- 014_create_atendimento.sql
 -- Modulo Atendimento: bot de WhatsApp (receptivo), historico de conversas, pedidos para a equipe e outbox de envio.
 -- Todas as tabelas sao de negocio: tenant_id NOT NULL + FK + indice com tenant_id na frente.
 -- telefone = somente digitos com DDI (ex.: 5511988887777), como o WhatsApp entrega.

@@ -36,6 +36,9 @@ public class Cliente extends TenantScopedEntity {
     @Column(length = 20)
     private String telefone;
 
+    @Column(length = 254)
+    private String email;
+
     @Column(name = "valor_mensalidade", nullable = false, precision = 12, scale = 2)
     private BigDecimal valorMensalidade;
 
@@ -78,6 +81,11 @@ public class Cliente extends TenantScopedEntity {
         this.ativo = ativo;
     }
 
+    public void definirEmail(String email) {
+        this.email = email;
+    }
+
+    public String getEmail() { return email; }
     public Long getId() { return id; }
     public Long getEmpresaId() { return empresaId; }
     public String getNome() { return nome; }

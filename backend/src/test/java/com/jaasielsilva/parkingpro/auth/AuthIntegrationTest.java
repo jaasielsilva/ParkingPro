@@ -5,6 +5,8 @@ import com.jaasielsilva.parkingpro.auth.mfa.SecretCipher;
 import com.jaasielsilva.parkingpro.auth.mfa.TotpService;
 import com.jaasielsilva.parkingpro.auth.throttle.ThrottleService;
 import com.jaasielsilva.parkingpro.mail.AccountMailer;
+import com.jaasielsilva.parkingpro.mail.EmailSender;
+import com.jaasielsilva.parkingpro.mail.OutboxDispatcher;
 import com.jaasielsilva.parkingpro.shared.TooManyRequestsException;
 import com.jaasielsilva.parkingpro.tenant.Tenant;
 import com.jaasielsilva.parkingpro.tenant.TenantRepository;
@@ -30,6 +32,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.time.Instant;
 import java.util.UUID;
 
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
@@ -62,6 +68,8 @@ class AuthIntegrationTest extends IntegrationTestBase {
     @Autowired TotpService totp;
     @Autowired ThrottleService throttle;
     @MockitoBean AccountMailer mailer;
+    @MockitoBean EmailSender emailSender;
+    @Autowired OutboxDispatcher outbox;
 
     // ---------- helpers ----------
 
@@ -496,7 +504,9 @@ class AuthIntegrationTest extends IntegrationTestBase {
 
         // Tenant B nao ve nem altera dados do tenant A, nem usa a empresa dele num cadastro proprio.
         mvc.perform(get("/api/v1/clientes").header("Authorization", "Bearer " + tb.access()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/v1/clientes?busca=Maria").header("Authorization", "Bearer " + tb.access()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get("/api/v1/empresas").header("Authorization", "Bearer " + tb.access()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(put("/api/v1/clientes/" + clienteId).header("Authorization", "Bearer " + tb.access())
@@ -515,7 +525,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.emConferencia").value(1));
 
         mvc.perform(get("/api/v1/clientes").header("Authorization", "Bearer " + a.access()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM cliente WHERE id = ?", Integer.class, clienteId)).isEqualTo(1);
     }
 
@@ -544,6 +554,98 @@ class AuthIntegrationTest extends IntegrationTestBase {
         mvc.perform(post("/api/v1/pagamentos/conciliacao").header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON).content(body("csv", csv)))
                 .andExpect(jsonPath("$.baixados").value(0)).andExpect(jsonPath("$.duplicados").value(2));
+    }
+
+    @Test
+    void listagensSaoPaginadasEBuscaValeParaTodasAsPaginas() throws Exception {
+        Tokens a = login(registerAndVerify(email()), PASSWORD);
+        String auth = "Bearer " + a.access();
+        long empresaId = json.readTree(mvc.perform(post("/api/v1/empresas").header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content(body("nome", "Paginado")))
+                .andReturn().getResponse().getContentAsString()).path("id").asLong();
+        String[][] pessoas = {{"Ana", "11111111111"}, {"Bruno", "22222222222"}, {"Zeca 100%", "33333333333"}};
+        for (String[] p : pessoas) {
+            mvc.perform(post("/api/v1/clientes").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"empresaId\":" + empresaId + ",\"nome\":\"" + p[0] + "\",\"documento\":\"" + p[1]
+                            + "\",\"valorMensalidade\":150.00,\"diaVencimento\":5}")).andExpect(status().isCreated());
+        }
+        mvc.perform(get("/api/v1/clientes?size=2&page=1").header("Authorization", auth))
+                .andExpect(jsonPath("$.totalElements").value(3)).andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].nome").value("Zeca 100%"));
+        // A busca acha quem esta na segunda pagina, por documento formatado, e % nao vira curinga.
+        mvc.perform(get("/api/v1/clientes").param("busca", "333.333").param("size", "2").header("Authorization", auth))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/v1/clientes").param("busca", "%").header("Authorization", auth))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        // Tamanho absurdo na URL e limitado no servidor.
+        mvc.perform(get("/api/v1/clientes?size=100000&page=-1").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.size").value(200)).andExpect(jsonPath("$.page").value(0));
+
+        mvc.perform(post("/api/v1/mensalidades/gerar?mes=2020-01").header("Authorization", auth))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/mensalidades?mes=2020-01&size=2").header("Authorization", auth))
+                .andExpect(jsonPath("$.totalElements").value(3)).andExpect(jsonPath("$.content.length()").value(2));
+        mvc.perform(get("/api/v1/mensalidades?mes=2020-01&situacao=VENCIDAS").header("Authorization", auth))
+                .andExpect(jsonPath("$.totalElements").value(3));
+        mvc.perform(get("/api/v1/mensalidades?mes=2020-01&situacao=PAGA").header("Authorization", auth))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/v1/mensalidades/resumo?mes=2020-01").header("Authorization", auth))
+                .andExpect(jsonPath("$.aReceber").value(450.0)).andExpect(jsonPath("$.recebido").value(0));
+        mvc.perform(get("/api/v1/mensalidades/abertas?mes=2020-01").header("Authorization", auth))
+                .andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/v1/pagamentos?size=2").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void comprovanteSaiNaBaixaPodeSerReenviadoENaoAtravessaTenants() throws Exception {
+        Tokens a = login(registerAndVerify(email()), PASSWORD);
+        Tokens b = login(registerAndVerify(email()), PASSWORD);
+        String auth = "Bearer " + a.access();
+        long empresaId = json.readTree(mvc.perform(post("/api/v1/empresas").header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content(body("nome", "Com Recibo")))
+                .andReturn().getResponse().getContentAsString()).path("id").asLong();
+        String cliente = "{\"empresaId\":" + empresaId + ",\"nome\":\"Rita\",\"documento\":\"44444444444\","
+                + "\"valorMensalidade\":150.00,\"diaVencimento\":5,\"email\":\"%s\"}";
+        mvc.perform(post("/api/v1/clientes").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content(cliente.formatted("nao-e-email"))).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/clientes").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content(cliente.formatted("rita@teste.com"))).andExpect(status().isCreated());
+        mvc.perform(post("/api/v1/mensalidades/gerar?mes=2020-02").header("Authorization", auth))
+                .andExpect(status().isCreated());
+        long mensalidadeId = json.readTree(mvc.perform(get("/api/v1/mensalidades?mes=2020-02").header("Authorization", auth))
+                .andReturn().getResponse().getContentAsString()).path("content").get(0).path("id").asLong();
+        String pedido = "{\"mensalidadeId\":" + mensalidadeId + "}";
+
+        // Ainda em aberto: nao ha o que comprovar.
+        mvc.perform(post("/api/v1/pagamentos/comprovante").header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content(pedido)).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/pagamentos/baixa").header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content(pedido)).andExpect(status().isCreated());
+        // A baixa so grava na outbox (cifrada); nada e enviado dentro da requisicao.
+        verify(emailSender, never()).send(eq("rita@teste.com"), any(), any());
+        assertThat(jdbc.queryForObject("SELECT corpo FROM email_outbox WHERE destinatario = 'rita@teste.com'", String.class))
+                .doesNotContain("Recibo");
+
+        // Servidor de e-mail fora do ar: continua pendente e volta a ser tentado.
+        doThrow(new IllegalStateException("smtp")).doNothing().when(emailSender).send(any(), any(), any());
+        outbox.despachar();
+        assertThat(jdbc.queryForObject("SELECT CONCAT(status, ':', tentativas) FROM email_outbox "
+                + "WHERE destinatario = 'rita@teste.com'", String.class)).isEqualTo("PENDENTE:1");
+        jdbc.update("UPDATE email_outbox SET proxima_tentativa_em = SYSUTCDATETIME() WHERE destinatario = 'rita@teste.com'");
+        outbox.despachar();
+        verify(emailSender, times(2)).send(eq("rita@teste.com"), eq("Comprovante de pagamento - 02/2020"),
+                argThat(t -> t.contains("Com Recibo") && t.contains("150,00")));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM email_outbox WHERE destinatario = 'rita@teste.com' "
+                + "AND status = 'ENVIADO' AND corpo IS NULL", Integer.class)).isEqualTo(1);
+
+        mvc.perform(post("/api/v1/pagamentos/comprovante").header("Authorization", "Bearer " + b.access())
+                .contentType(MediaType.APPLICATION_JSON).content(pedido)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/pagamentos/comprovante").header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content(pedido)).andExpect(status().isAccepted());
+        outbox.despachar();
+        verify(emailSender, times(3)).send(eq("rita@teste.com"), any(), any());
     }
 
     @Test

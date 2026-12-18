@@ -3,9 +3,11 @@ package com.jaasielsilva.parkingpro.cliente;
 import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
 import com.jaasielsilva.parkingpro.shared.Fuso;
+import com.jaasielsilva.parkingpro.shared.PageResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -19,11 +21,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Locale;
 
 /** Clientes mensalistas. A empresa informada precisa ser do mesmo tenant (o repositorio ja filtra). */
@@ -39,14 +41,16 @@ public class ClienteController {
             @Size(max = 20) String telefone,
             @NotNull @DecimalMin("0.01") @DecimalMax("9999999.99") BigDecimal valorMensalidade,
             @NotNull @Min(1) @Max(28) Integer diaVencimento,
-            Boolean ativo) {
+            Boolean ativo,
+            @Email(message = "E-mail invalido") @Size(max = 254) String email) {
     }
 
     public record ClienteResponse(Long id, Long empresaId, String nome, String documento, String placa,
-                                  String telefone, BigDecimal valorMensalidade, int diaVencimento, boolean ativo) {
+                                  String telefone, BigDecimal valorMensalidade, int diaVencimento, boolean ativo,
+                                  String email) {
         static ClienteResponse of(Cliente c) {
             return new ClienteResponse(c.getId(), c.getEmpresaId(), c.getNome(), c.getDocumento(), c.getPlaca(),
-                    c.getTelefone(), c.getValorMensalidade(), c.getDiaVencimento(), c.isAtivo());
+                    c.getTelefone(), c.getValorMensalidade(), c.getDiaVencimento(), c.isAtivo(), c.getEmail());
         }
     }
 
@@ -60,8 +64,20 @@ public class ClienteController {
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<ClienteResponse> listar() {
-        return clientes.findAllByOrderByNomeAsc().stream().map(ClienteResponse::of).toList();
+    public PageResponse<ClienteResponse> listar(@RequestParam(defaultValue = "") String busca,
+                                                @RequestParam(defaultValue = "0") int page,
+                                                @RequestParam(defaultValue = "20") int size) {
+        String q = busca.trim().toLowerCase(Locale.ROOT);
+        // So trata como documento o que parece um: "ABC1234" (placa) nao pode casar com CPF que tenha "1234".
+        String digitos = q.matches("[0-9./ -]+") ? Fuso.digitos(q) : "";
+        var pagina = clientes.buscar(q.isEmpty() ? "" : "%" + escapar(q) + "%",
+                digitos.isEmpty() ? "" : "%" + digitos + "%", PageResponse.pageable(page, size));
+        return PageResponse.of(pagina, pagina.map(ClienteResponse::of).getContent());
+    }
+
+    /** Evita que %, _ e [ digitados na busca virem curingas do LIKE. */
+    private static String escapar(String s) {
+        return s.replace("!", "!!").replace("%", "!%").replace("_", "!_").replace("[", "![");
     }
 
     @PostMapping
@@ -75,6 +91,7 @@ public class ClienteController {
         }
         Cliente c = new Cliente(req.empresaId(), req.nome().trim(), documento, placa(req.placa()),
                 blankToNull(req.telefone()), req.valorMensalidade(), req.diaVencimento());
+        c.definirEmail(blankToNull(req.email()));
         return ClienteResponse.of(clientes.save(c));
     }
 
@@ -85,6 +102,7 @@ public class ClienteController {
         exigirEmpresa(req.empresaId());
         c.atualizar(req.empresaId(), req.nome().trim(), placa(req.placa()), blankToNull(req.telefone()),
                 req.valorMensalidade(), req.diaVencimento(), req.ativo() == null || req.ativo());
+        c.definirEmail(blankToNull(req.email()));
         return ClienteResponse.of(c);
     }
 

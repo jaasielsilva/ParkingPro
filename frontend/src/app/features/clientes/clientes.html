@@ -7,17 +7,14 @@
   </button>
 </app-page-header>
 
-@if (erro()) {
-  <p class="form-error" role="alert">{{ erro() }}</p>
-}
+<app-feedback [mensagem]="erro()" />
 @if (!empresas().length) {
   <p class="hint">Cadastre uma empresa antes de cadastrar clientes.</p>
 }
 
 @if (editando()) {
   <form
-    class="pp-card pp-form"
-    style="margin-bottom: 14px"
+    class="pp-card pp-form pp-mb"
     [formGroup]="form"
     (ngSubmit)="salvar()"
   >
@@ -35,6 +32,10 @@
     /></label>
     <label>Placa <input class="pp-input" formControlName="placa" maxlength="8" /></label>
     <label>Telefone <input class="pp-input" formControlName="telefone" maxlength="20" /></label>
+    <label
+      >E-mail (para o comprovante)
+      <input class="pp-input" type="email" formControlName="email" maxlength="254"
+    /></label>
     <label
       >Mensalidade (R$)
       <input
@@ -69,13 +70,13 @@
     class="pp-input"
     type="search"
     placeholder="Buscar por nome, documento ou placa"
+    size="36"
     aria-label="Buscar clientes"
-    [value]="busca()"
-    (input)="busca.set($any($event.target).value)"
+    (input)="buscar($any($event.target).value)"
   />
 </div>
 
-<div class="pp-card pp-table-wrap">
+<div class="pp-card pp-table-wrap pp-table-wrap--cards">
   <table class="pp-table">
     <thead>
       <tr>
@@ -90,15 +91,15 @@
       </tr>
     </thead>
     <tbody>
-      @for (c of filtrados(); track c.id) {
+      @for (c of lista(); track c.id) {
         <tr>
-          <td>{{ c.nome }}</td>
-          <td>{{ formatar(c.documento) }}</td>
-          <td>{{ nomeEmpresa(c.empresaId) }}</td>
-          <td>{{ c.placa || '—' }}</td>
-          <td class="num">{{ c.valorMensalidade | currency: 'BRL' }}</td>
-          <td>dia {{ c.diaVencimento }}</td>
-          <td>
+          <td data-label="Nome">{{ c.nome }}</td>
+          <td data-label="Documento">{{ formatar(c.documento) }}</td>
+          <td data-label="Empresa">{{ nomeEmpresa(c.empresaId) }}</td>
+          <td data-label="Placa">{{ c.placa || '—' }}</td>
+          <td data-label="Mensalidade" class="num">{{ c.valorMensalidade | currency: 'BRL' }}</td>
+          <td data-label="Venc.">dia {{ c.diaVencimento }}</td>
+          <td data-label="Situação">
             <span
               class="pp-badge"
               [class.pp-badge--ok]="c.ativo"
@@ -119,4 +120,11 @@
       }
     </tbody>
   </table>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pagina()"
+    [pageSize]="tamanho()"
+    (page)="mudarPagina($event)"
+    aria-label="Paginação de clientes"
+  />
 </div>

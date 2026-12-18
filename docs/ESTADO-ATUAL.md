@@ -168,7 +168,7 @@ Scripts em `database/scripts/` (ver `database/README.md`):
 | 008 | `nota` (**exemplo** de entidade com tenant; removida na 010) |
 | 010 | Remove `nota` |
 | 011 | `empresa`, `cliente`, `vaga`, `mensalidade`, `pagamento` |
-| 012 | `atendimento_config`, `atendimento_conversa`, `atendimento_mensagem`, `atendimento_pedido`, `atendimento_envio` (outbox) |
+| 014 | `atendimento_config`, `atendimento_conversa`, `atendimento_mensagem`, `atendimento_pedido`, `atendimento_envio` (outbox) |
 | 009 | Provisiona sequência de tenants, separa usuários legados e revoga suas sessões |
 
 A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sobre um banco com dados. A migration `009` inclui alterações de dados e revogação de sessões; faça backup e valide-a em homologação antes de aplicar em produção.
@@ -191,10 +191,10 @@ A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sob
 | `POST /auth/logout-all`, `/change-password` | autenticado | Sessões e senha |
 | `POST /auth/mfa/setup`, `/enable`, `/disable` | autenticado | MFA |
 | `GET/POST/PUT /empresas` | autenticado (escrita ADMIN) | Estacionamentos |
-| `GET/POST/PUT /clientes` | autenticado | Mensalistas |
+| `GET/POST/PUT /clientes` (GET paginado, `busca`, `page`, `size`) | autenticado | Mensalistas |
 | `GET/POST /vagas`, `POST /vagas/gerar`, `PATCH /vagas/{id}/status` | autenticado (gerar: ADMIN) | Mapa de vagas |
-| `GET /mensalidades?mes=`, `POST /mensalidades/gerar`, `POST /mensalidades/{id}/cancelar` | autenticado (gerar/cancelar: ADMIN) | Cobranças |
-| `GET /pagamentos`, `POST /pagamentos/baixa`, `POST /pagamentos/conciliacao`, `POST /pagamentos/{id}/confirmar|rejeitar` | autenticado | Baixa e conciliação |
+| `GET /mensalidades?mes=&situacao=` (paginado), `GET /mensalidades/resumo`, `GET /mensalidades/abertas`, `POST /mensalidades/gerar`, `POST /mensalidades/{id}/cancelar` | autenticado (gerar/cancelar: ADMIN) | Cobranças |
+| `GET /pagamentos?status=` (paginado), `POST /pagamentos/comprovante`, `POST /pagamentos/baixa`, `POST /pagamentos/conciliacao`, `POST /pagamentos/{id}/confirmar|rejeitar` | autenticado | Baixa e conciliação |
 | `GET|POST /atendimento/webhook/{canal}` | pública (token por tenant ou assinatura HMAC) | Entrada do WhatsApp (`waha`, `meta`) |
 | `GET|PUT /atendimento/config`, `POST /atendimento/config/token` | ADMIN | Canal, número, ativar, modo de teste, token do webhook |
 | `GET /atendimento/pedidos`, `PATCH /atendimento/pedidos/{id}` | autenticado | Pedidos "falar com a equipe" abertos pelo bot |

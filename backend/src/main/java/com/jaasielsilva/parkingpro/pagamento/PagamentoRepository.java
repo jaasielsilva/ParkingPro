@@ -1,20 +1,25 @@
 package com.jaasielsilva.parkingpro.pagamento;
 
 import com.jaasielsilva.parkingpro.tenant.TenantScopedRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface PagamentoRepository extends TenantScopedRepository<Pagamento> {
 
-    List<Pagamento> findTop200ByOrderByPagoEmDescIdDesc();
+    Page<Pagamento> findAllByOrderByPagoEmDescIdDesc(Pageable pageable);
 
-    List<Pagamento> findTop200ByStatusOrderByPagoEmDescIdDesc(StatusPagamento status);
+    Page<Pagamento> findByStatusOrderByPagoEmDescIdDesc(StatusPagamento status, Pageable pageable);
 
     List<Pagamento> findTop4ByStatusOrderByPagoEmDescIdDesc(StatusPagamento status);
+
+    Optional<Pagamento> findFirstByMensalidadeIdAndStatusOrderByIdDesc(Long mensalidadeId, StatusPagamento status);
 
     long countByStatus(StatusPagamento status);
 

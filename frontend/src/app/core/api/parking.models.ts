@@ -1,3 +1,13 @@
+export interface Page<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export type SituacaoMensalidade = 'TODAS' | 'ABERTA' | 'VENCIDAS' | 'PAGA' | 'CANCELADA';
+
 export interface Empresa {
   id: number;
   nome: string;
@@ -12,6 +22,7 @@ export interface Cliente {
   documento: string;
   placa: string | null;
   telefone: string | null;
+  email: string | null;
   valorMensalidade: number;
   diaVencimento: number;
   ativo: boolean;
@@ -30,6 +41,7 @@ export interface Mensalidade {
   vencimento: string;
   status: StatusMensalidade;
   vencida: boolean;
+  podeReenviar: boolean;
 }
 
 export type StatusPagamento = 'CONFIRMADO' | 'EM_CONFERENCIA' | 'REJEITADO';
@@ -99,7 +111,6 @@ export interface Dashboard {
   recebimentoDiario: { dia: string; recebido: number; pendente: number }[];
   porEmpresa: { empresaId: number; nome: string; recebido: number; percentual: number }[];
 }
-
 
 export type StatusPedido = 'NOVO' | 'EM_ATENDIMENTO' | 'RESOLVIDO';
 

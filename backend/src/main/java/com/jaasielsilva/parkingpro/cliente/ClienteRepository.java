@@ -1,6 +1,8 @@
 package com.jaasielsilva.parkingpro.cliente;
 
 import com.jaasielsilva.parkingpro.tenant.TenantScopedRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -10,7 +12,11 @@ import java.util.Optional;
 
 public interface ClienteRepository extends TenantScopedRepository<Cliente> {
 
-    List<Cliente> findAllByOrderByNomeAsc();
+    /** Busca por nome, placa ou digitos do documento. Os padroes ja chegam escapados (escape '!'). */
+    @Query("select c from Cliente c where :texto = '' or lower(c.nome) like :texto escape '!' "
+            + "or lower(c.placa) like :texto escape '!' or (:documento <> '' and c.documento like :documento) "
+            + "order by c.nome, c.id")
+    Page<Cliente> buscar(@Param("texto") String texto, @Param("documento") String documento, Pageable pageable);
 
     List<Cliente> findAllByAtivoTrue();
 

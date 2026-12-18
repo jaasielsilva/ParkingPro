@@ -41,9 +41,7 @@
         }
       </div>
 
-      @if (error(); as message) {
-        <p class="form-error" role="alert">{{ message }}</p>
-      }
+      <app-feedback [mensagem]="error()" />
 
       <button mat-flat-button type="submit" class="form-submit" [disabled]="loading()">
         @if (loading()) {

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="135 78 304 502" width="304" height="502">
+  <title>ParkingPro</title>
+  <defs>
+    <path id="pin" clip-rule="evenodd" fill-rule="evenodd" d="M139 228C139 147 205 82 287 82s148 65 148 146c0 40-20 84-45 129-33 61-72 117-102 162-36-51-74-111-108-166-25-41-41-83-41-125ZM223 228a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z"/>
+    <clipPath id="clip"><use href="#pin" clip-rule="evenodd"/></clipPath>
+  </defs>
+  <use href="#pin" fill="#949699"/>
+  <path clip-path="url(#clip)" fill="#6d6e70" d="M356 84 180 353l54 87 156-83 60-40V60h-80Z"/>
+  <path fill="#949699" fill-rule="evenodd" d="M139 545a148 31 0 1 0 296 0 148 31 0 1 0-296 0Zm31-7a117 24 0 1 0 234 0 117 24 0 1 0-234 0Z"/>
+  <path fill="#949699" fill-rule="evenodd" d="M194 531a93 20 0 1 0 186 0 93 20 0 1 0-186 0Zm20-6a73 14 0 1 0 146 0 73 14 0 1 0-146 0Z"/>
+</svg>

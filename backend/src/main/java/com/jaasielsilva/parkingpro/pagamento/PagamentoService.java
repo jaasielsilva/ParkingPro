@@ -4,6 +4,10 @@ import com.jaasielsilva.parkingpro.audit.AuditService;
 import com.jaasielsilva.parkingpro.audit.TipoEvento;
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.empresa.Empresa;
+import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
+import com.jaasielsilva.parkingpro.mail.ComprovanteEmitido;
+import com.jaasielsilva.parkingpro.mail.ComprovanteMailer;
 import com.jaasielsilva.parkingpro.mensalidade.Mensalidade;
 import com.jaasielsilva.parkingpro.mensalidade.MensalidadeRepository;
 import com.jaasielsilva.parkingpro.mensalidade.StatusMensalidade;
@@ -16,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,13 +39,18 @@ public class PagamentoService {
     private final MensalidadeRepository mensalidades;
     private final ClienteRepository clientes;
     private final AuditService audit;
+    private final EmpresaRepository empresas;
+    private final ComprovanteMailer comprovantes;
 
     public PagamentoService(PagamentoRepository pagamentos, MensalidadeRepository mensalidades,
-                            ClienteRepository clientes, AuditService audit) {
+                            ClienteRepository clientes, AuditService audit, EmpresaRepository empresas,
+                            ComprovanteMailer comprovantes) {
         this.pagamentos = pagamentos;
         this.mensalidades = mensalidades;
         this.clientes = clientes;
         this.audit = audit;
+        this.empresas = empresas;
+        this.comprovantes = comprovantes;
     }
 
     /** Baixa manual de uma mensalidade em aberto, pelo valor cobrado. */
@@ -56,6 +66,7 @@ public class PagamentoService {
         p.vincular(m.getEmpresaId(), c.getId(), m.getId());
         pagamentos.save(p);
         registrar(TipoEvento.PAGAMENTO_BAIXA, user, "manual pagamento=" + p.getId() + " mensalidade=" + m.getId());
+        emitirComprovante(user, c, m, p);
         return p;
     }
 
@@ -84,6 +95,7 @@ public class PagamentoService {
                         l.documento(), null, user.userId());
                 p.vincular(m.getEmpresaId(), m.getClienteId(), m.getId());
                 pagamentos.save(p);
+                emitirComprovante(user, cliente.get(), m, p);
                 baixados++;
                 total = total.add(l.valor());
             } else {
@@ -109,6 +121,7 @@ public class PagamentoService {
         p.confirmar("Conferido manualmente");
         m.baixar(p.getPagoEm());
         p.vincular(m.getEmpresaId(), m.getClienteId(), m.getId());
+        clientes.findById(m.getClienteId()).ifPresent(c -> emitirComprovante(user, c, m, p));
         registrar(TipoEvento.PAGAMENTO_CONFERIDO, user, "confirmado pagamento=" + p.getId() + " mensalidade=" + m.getId());
         return p;
     }
@@ -119,6 +132,32 @@ public class PagamentoService {
         p.rejeitar(motivo == null || motivo.isBlank() ? "Rejeitado na conferencia" : motivo.trim());
         registrar(TipoEvento.PAGAMENTO_CONFERIDO, user, "rejeitado pagamento=" + p.getId());
         return p;
+    }
+
+    /** Reenvia o comprovante de uma mensalidade ja paga, a pedido do operador. */
+    @Transactional
+    public void reenviarComprovante(Long mensalidadeId, AuthPrincipal user) {
+        Mensalidade m = mensalidades.findById(mensalidadeId)
+                .orElseThrow(() -> BusinessException.notFound("Mensalidade nao encontrada"));
+        Pagamento p = pagamentos
+                .findFirstByMensalidadeIdAndStatusOrderByIdDesc(m.getId(), StatusPagamento.CONFIRMADO)
+                .orElseThrow(() -> BusinessException.conflict("Esta mensalidade ainda nao foi paga"));
+        Cliente c = clientes.findById(m.getClienteId())
+                .orElseThrow(() -> BusinessException.notFound("Cliente nao encontrado"));
+        if (c.getEmail() == null) {
+            throw BusinessException.badRequest("O cliente nao tem e-mail cadastrado");
+        }
+        emitirComprovante(user, c, m, p);
+        registrar(TipoEvento.COMPROVANTE_REENVIADO, user, "pagamento=" + p.getId() + " mensalidade=" + m.getId());
+    }
+
+    private void emitirComprovante(AuthPrincipal user, Cliente c, Mensalidade m, Pagamento p) {
+        if (c.getEmail() == null) {
+            return;
+        }
+        String estacionamento = empresas.findById(m.getEmpresaId()).map(Empresa::getNome).orElse("");
+        comprovantes.enfileirar(user.tenantId(), new ComprovanteEmitido(c.getEmail(), c.getNome(), estacionamento,
+                YearMonth.from(m.getCompetencia()), p.getValor(), LocalDate.ofInstant(p.getPagoEm(), Fuso.BR)));
     }
 
     private static String motivo(Optional<Cliente> cliente, BigDecimal valor) {

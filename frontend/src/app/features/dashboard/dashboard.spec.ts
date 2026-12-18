@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FeedbackService } from '../../core/feedback/feedback.service';
 import { Dashboard } from './dashboard';
 
 const DADOS = {
@@ -30,11 +31,10 @@ describe('Dashboard', () => {
     expect(texto).toContain('78% de ocupação');
     expect(texto).toContain('12 pagamentos');
     expect(texto).toContain('2 pagamentos');
-    expect(texto).toContain('Estacionamento Centro');
     http.verify();
   });
 
-  it('desenha o patio de um estacionamento por vez, em setores de 36 vagas', () => {
+  it('desenha so o primeiro patio, em setores de 36 vagas, sem seletor', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Dashboard);
@@ -43,18 +43,10 @@ describe('Dashboard', () => {
     const centro = Array.from({ length: 40 }, (_, i) => vaga(i + 1, 1, i < 30 ? 'OCUPADA' : 'LIVRE'));
 
     http.expectOne((r) => r.url === '/api/v1/dashboard').flush(DADOS);
-    http.expectOne('/api/v1/vagas').flush({ resumo: {}, vagas: [...centro, vaga(100, 2, 'RESERVADA')] });
+    http.expectOne('/api/v1/vagas').flush({ resumo: {}, vagas: centro });
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const escolher = el.querySelector<HTMLSelectElement>('app-patio-mapa select')!;
-
-    // Ordem alfabetica: "Empresa 2" (sem nome no painel) vem antes de "Estacionamento Centro".
-    expect(el.querySelectorAll('app-patio-mapa .vaga').length).toBe(1);
-    expect(el.querySelectorAll('app-patio-mapa .vaga--reservada').length).toBe(1);
-
-    escolher.value = '1';
-    escolher.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    expect(el.querySelector('app-patio-mapa select')).toBeNull();
     expect(el.querySelectorAll('app-patio-mapa .vaga').length).toBe(36);
     expect(el.textContent).toContain('Setor 1 de 2');
 
@@ -64,7 +56,9 @@ describe('Dashboard', () => {
   });
 
   it('mostra erro amigavel quando a API falha', () => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const feedback = { erro: vi.fn(), sucesso: vi.fn() };
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: FeedbackService, useValue: feedback }],
+    });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();
@@ -73,6 +67,6 @@ describe('Dashboard', () => {
     http.expectOne('/api/v1/vagas').flush({}, { status: 500, statusText: 'err' });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('x');
+    expect(feedback.erro).toHaveBeenCalledWith('x');
   });
 });

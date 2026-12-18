@@ -1,0 +1,39 @@
+# VPS compartilhado com outros projetos: nada publicado alem do frontend, em 127.0.0.1:3030 (o nginx do servidor
+# faz o HTTPS). Uso:  docker compose -p parkingpro --project-directory . -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml
+services:
+  db:
+    restart: unless-stopped
+    ports: !override []
+    mem_limit: 2g
+    environment:
+      MSSQL_MEMORY_LIMIT_MB: "1536"
+      # Gratuita e permitida em producao (a padrao, Developer, nao e). Limite de 10 GB por banco.
+      MSSQL_PID: Express
+
+  mailpit:
+    restart: unless-stopped
+    mem_limit: 128m
+    # Usado so enquanto nao houver SMTP real (acesso por tunel SSH).
+    ports: !override
+      - "127.0.0.1:8027:8025"
+
+  backend:
+    restart: unless-stopped
+    ports: !override []
+    mem_limit: 1g
+    # E-mail real: preenchido por deploy/vps/configurar-email.sh; sem isso os e-mails ficam no mailpit.
+    environment:
+      SPRING_MAIL_HOST: ${SMTP_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SMTP_USER:-}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SMTP_AUTH:-false}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SMTP_AUTH:-false}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: ${SMTP_AUTH:-false}
+
+  frontend:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:3030:80"
+    volumes:
+      - ./deploy/vps/real-ip.conf:/etc/nginx/conf.d/00-real-ip.conf:ro

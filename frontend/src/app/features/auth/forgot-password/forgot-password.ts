@@ -6,10 +6,11 @@ import { RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/auth/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthPage } from '../../../shared/auth-page/auth-page';
+import { Feedback } from '../../../shared/feedback/feedback';
 
 @Component({
   selector: 'app-forgot-password',
-  imports: [
+  imports: [Feedback, 
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

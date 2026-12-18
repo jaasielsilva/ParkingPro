@@ -1,24 +1,33 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { formatarDocumento, mensagemDeErro, mesAtual } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
 import { Conciliacao, Mensalidade, Pagamento } from '../../core/api/parking.models';
+import { TAMANHO_PAGINA } from '../../core/i18n/paginator-pt';
+import { FeedbackService } from '../../core/feedback/feedback.service';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { Feedback } from '../../shared/feedback/feedback';
 
 const MAX_BYTES = 900_000;
 
 /** Reconciliacao: importa a planilha (CSV), da baixa no que reconhece e deixa o resto para conferencia. */
 @Component({
   selector: 'app-pagamentos',
-  imports: [CurrencyPipe, DatePipe, MatIconModule, PageHeader],
+  imports: [Feedback, CurrencyPipe, DatePipe, MatIconModule, MatPaginatorModule, PageHeader],
   templateUrl: './pagamentos.html',
 })
 export class Pagamentos implements OnInit {
   private readonly api = inject(ParkingApi);
+  private readonly feedback = inject(FeedbackService);
 
   protected readonly todos = signal<Pagamento[]>([]);
   protected readonly pendentes = signal<Pagamento[]>([]);
+  protected readonly totalPendentes = signal(0);
+  protected readonly total = signal(0);
+  protected readonly pagina = signal(0);
+  protected readonly tamanho = signal(TAMANHO_PAGINA);
   protected readonly abertas = signal<Mensalidade[]>([]);
   protected readonly resultado = signal<Conciliacao | null>(null);
   protected readonly erro = signal('');
@@ -27,6 +36,12 @@ export class Pagamentos implements OnInit {
 
   ngOnInit(): void {
     this.carregar();
+  }
+
+  protected mudarPagina(e: PageEvent): void {
+    this.pagina.set(e.pageIndex);
+    this.tamanho.set(e.pageSize);
+    this.carregarHistorico();
   }
 
   protected async importar(input: HTMLInputElement): Promise<void> {
@@ -44,7 +59,9 @@ export class Pagamentos implements OnInit {
     this.api.conciliar(texto).subscribe({
       next: (r) => {
         this.resultado.set(r);
+        void this.feedback.sucesso('Planilha importada');
         this.enviando.set(false);
+        this.pagina.set(0);
         this.carregar();
       },
       error: (e) => {
@@ -62,17 +79,30 @@ export class Pagamentos implements OnInit {
   protected confirmar(p: Pagamento, select: HTMLSelectElement): void {
     const id = Number(select.value);
     if (!id) return;
-    this.api
-      .confirmarPagamento(p.id, id)
-      .subscribe({ next: () => this.carregar(), error: (e) => this.erro.set(mensagemDeErro(e)) });
+    this.erro.set('');
+    this.api.confirmarPagamento(p.id, id).subscribe({
+      next: () => this.concluir('Pagamento confirmado'),
+      error: (e) => this.erro.set(mensagemDeErro(e)),
+    });
   }
 
-  protected rejeitar(p: Pagamento): void {
-    const motivo = prompt('Motivo da rejeição (opcional):');
+  protected async rejeitar(p: Pagamento): Promise<void> {
+    const motivo = await this.feedback.perguntar({
+      titulo: 'Rejeitar pagamento?',
+      campo: 'Motivo (opcional)',
+      confirmar: 'Rejeitar',
+    });
     if (motivo === null) return;
-    this.api
-      .rejeitarPagamento(p.id, motivo)
-      .subscribe({ next: () => this.carregar(), error: (e) => this.erro.set(mensagemDeErro(e)) });
+    this.erro.set('');
+    this.api.rejeitarPagamento(p.id, motivo).subscribe({
+      next: () => this.concluir('Pagamento rejeitado'),
+      error: (e) => this.erro.set(mensagemDeErro(e)),
+    });
+  }
+
+  private concluir(aviso: string): void {
+    void this.feedback.sucesso(aviso);
+    this.carregar();
   }
 
   protected rotulo(p: Pagamento): string {
@@ -92,20 +122,25 @@ export class Pagamentos implements OnInit {
   }
 
   private carregar(): void {
-    this.api
-      .pagamentos()
-      .subscribe({
-        next: (l) => this.todos.set(l),
-        error: (e) => this.erro.set(mensagemDeErro(e)),
-      });
-    this.api.pagamentos('EM_CONFERENCIA').subscribe((l) => {
-      this.pendentes.set(l);
-      if (l.length) {
-        // As mensalidades em aberto de todos os meses recentes: o mes corrente basta para o caso comum.
-        this.api
-          .mensalidades(mesAtual())
-          .subscribe((m) => this.abertas.set(m.filter((x) => x.status === 'ABERTA')));
+    this.carregarHistorico();
+    // Fila de trabalho: vem de uma vez (ate o limite da API) e o contador mostra o total real.
+    this.api.pagamentos(0, 200, 'EM_CONFERENCIA').subscribe((p) => {
+      this.pendentes.set(p.content);
+      this.totalPendentes.set(p.totalElements);
+      if (p.content.length) {
+        // As mensalidades em aberto do mes corrente bastam para o caso comum.
+        this.api.mensalidadesAbertas(mesAtual()).subscribe((m) => this.abertas.set(m));
       }
+    });
+  }
+
+  private carregarHistorico(): void {
+    this.api.pagamentos(this.pagina(), this.tamanho()).subscribe({
+      next: (p) => {
+        this.todos.set(p.content);
+        this.total.set(p.totalElements);
+      },
+      error: (e) => this.erro.set(mensagemDeErro(e)),
     });
   }
 }

@@ -423,3 +423,186 @@ a.pp-btn {
 .auth-hint {
   color: var(--auth-muted);
 }
+
+// ---- Utilitarios: a CSP bloqueia style="..." nos templates, entao ajustes pontuais viram classe ----
+.pp-mb {
+  margin-bottom: 14px;
+}
+
+.pp-mt {
+  margin-top: 12px;
+}
+
+.pp-m0 {
+  margin: 0;
+}
+
+.pp-value-md {
+  font-size: 22px;
+}
+
+.pp-value-lg {
+  font-size: 26px;
+}
+
+// O paginador acompanha o fundo do cartao onde esta.
+.pp-card .mat-mdc-paginator {
+  background: transparent;
+}
+
+// ---- Telas estreitas: cada linha da tabela vira um cartao ----
+// Consulta pela largura do proprio quadro (e nao da janela), porque o menu lateral muda o espaco disponivel.
+.pp-table-wrap--cards,
+.pp-table-wrap--cards-sm {
+  container-type: inline-size;
+}
+
+@mixin linhas-em-cartao {
+  .pp-table,
+  .pp-table tbody,
+  .pp-table tr,
+  .pp-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .pp-table thead {
+    display: none;
+  }
+
+  .pp-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .pp-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .pp-table td,
+  .pp-table td.num {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    text-align: right;
+    white-space: normal;
+    border: 0;
+  }
+
+  .pp-table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-weight: 600;
+    text-align: left;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  // Celula sem rotulo (botoes): ocupa a linha. Vazia nao deixa espaco.
+  .pp-table td:not([data-label]) {
+    justify-content: flex-end;
+  }
+
+  .pp-table td:empty {
+    display: none;
+  }
+
+  .pp-table td.pp-empty {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .pp-table .pp-toolbar {
+    justify-content: flex-end;
+  }
+}
+
+@container (max-width: 740px) {
+  .pp-table-wrap--cards {
+    @include linhas-em-cartao;
+  }
+}
+
+@container (max-width: 460px) {
+  .pp-table-wrap--cards-sm {
+    @include linhas-em-cartao;
+  }
+}
+
+// ---- Botoes: os do Angular Material seguem o mesmo desenho dos botoes do sistema ----
+main {
+  --mat-button-filled-container-shape: 8px;
+  --mat-button-filled-container-color: var(--pp-blue);
+  --mat-button-filled-label-text-color: #fff;
+  --mat-button-filled-container-height: 38px;
+  --mat-button-outlined-container-shape: 8px;
+  --mat-button-outlined-container-height: 38px;
+  --mat-button-outlined-label-text-color: var(--pp-blue);
+  --mat-button-text-container-shape: 8px;
+  --mat-button-text-label-text-color: var(--pp-blue);
+}
+
+// ---- Celular: alvos de toque maiores e cabecalho em duas linhas ----
+@media (max-width: 640px) {
+  main {
+    --mat-button-filled-container-height: 44px;
+    --mat-button-outlined-container-height: 44px;
+  }
+
+  .pp-btn,
+  .pp-btn--small,
+  .pp-input {
+    min-height: 44px;
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  // Titulo do cartao em uma linha; legenda ou link descem.
+  .pp-card__title {
+    flex-wrap: wrap;
+  }
+
+  .page-header__text {
+    flex: 1 1 calc(100% - 52px);
+  }
+
+  .page-header__title {
+    font-size: 22px;
+  }
+
+  .page-header__actions {
+    width: 100%;
+
+    > * {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+
+    &:empty {
+      display: none;
+    }
+  }
+}
+
+// ---- Alertas (SweetAlert2) com as cores e os cantos do sistema ----
+.swal2-container .swal2-popup {
+  --swal2-background: var(--mat-sys-surface);
+  --swal2-color: var(--mat-sys-on-surface);
+  --swal2-confirm-button-background-color: var(--pp-blue);
+  --swal2-confirm-button-color: #fff;
+  --swal2-cancel-button-background-color: var(--mat-sys-surface-container-highest);
+  --swal2-cancel-button-color: var(--mat-sys-on-surface);
+  border-radius: var(--pp-radius);
+  font-family: inherit;
+
+  .swal2-confirm,
+  .swal2-cancel {
+    min-height: 40px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+}

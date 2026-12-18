@@ -55,6 +55,8 @@ public abstract class IntegrationTestBase {
 
     @DynamicPropertySource
     static void dbProps(DynamicPropertyRegistry r) {
+        // Os testes chamam o despachante da outbox na mao; o agendamento de um contexto nao rouba a fila de outro.
+        r.add("app.outbox.delay-ms", () -> 3_600_000);
         if (DB.isRunning()) {
             r.add("spring.datasource.url", DB::getJdbcUrl);
             r.add("spring.datasource.username", DB::getUsername);

@@ -1,15 +1,25 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { EMPTY, Observable, expand, reduce } from 'rxjs';
 import { baixarArquivo, mensagemDeErro, mesAtual, toCsv } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
-import { Dashboard } from '../../core/api/parking.models';
+import { Dashboard, Page } from '../../core/api/parking.models';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { Feedback } from '../../shared/feedback/feedback';
+
+/** A exportacao precisa de tudo, nao so de uma pagina: percorre as paginas ate a ultima. */
+function todas<T>(pagina: (n: number) => Observable<Page<T>>): Observable<T[]> {
+  return pagina(0).pipe(
+    expand((p) => (p.page + 1 < p.totalPages ? pagina(p.page + 1) : EMPTY)),
+    reduce((itens, p) => itens.concat(p.content), [] as T[]),
+  );
+}
 
 /** Fechamento do mes: entrada por empresa e exportacao em CSV (so entradas; as saidas ficam fora do escopo). */
 @Component({
   selector: 'app-relatorios',
-  imports: [CurrencyPipe, MatIconModule, PageHeader],
+  imports: [Feedback, CurrencyPipe, MatIconModule, PageHeader],
   templateUrl: './relatorios.html',
 })
 export class Relatorios implements OnInit {
@@ -31,7 +41,9 @@ export class Relatorios implements OnInit {
   }
 
   protected exportarMensalidades(): void {
-    this.api.mensalidades(this.mes()).subscribe({
+    this.erro.set('');
+    const mes = this.mes();
+    todas((n) => this.api.mensalidades(mes, 'TODAS', n, 200)).subscribe({
       next: (l) =>
         baixarArquivo(
           `mensalidades-${this.mes()}.csv`,
@@ -52,7 +64,8 @@ export class Relatorios implements OnInit {
   }
 
   protected exportarPagamentos(): void {
-    this.api.pagamentos().subscribe({
+    this.erro.set('');
+    todas((n) => this.api.pagamentos(n, 200)).subscribe({
       next: (l) =>
         baixarArquivo(
           `pagamentos-${this.mes()}.csv`,

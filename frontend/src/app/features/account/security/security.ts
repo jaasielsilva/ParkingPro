@@ -12,10 +12,11 @@ import { MfaSetup, PASSWORD_MAX, PASSWORD_MIN } from '../../../core/auth/auth.mo
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { AuthService } from '../../../core/auth/auth.service';
 import { passwordsMatch } from '../../../shared/password-match';
+import { Feedback } from '../../../shared/feedback/feedback';
 
 @Component({
   selector: 'app-security',
-  imports: [
+  imports: [Feedback, 
     PageHeader,
     ReactiveFormsModule,
     MatCardModule,
@@ -36,6 +37,7 @@ export class Security {
 
   // ---- MFA ----
   protected readonly mfaBusy = signal(false);
+  protected readonly mfaDone = signal<string | null>(null);
   protected readonly mfaError = signal<string | null>(null);
   protected readonly setup = signal<MfaSetup | null>(null);
   protected readonly qrDataUrl = signal<string | null>(null);
@@ -120,10 +122,12 @@ export class Security {
     const { senha, codigo } = this.disableForm.getRawValue();
     this.mfaBusy.set(true);
     this.mfaError.set(null);
+    this.mfaDone.set(null);
     this.auth.mfaDisable(senha, codigo.trim()).subscribe({
       next: () => {
         this.mfaBusy.set(false);
         this.disableForm.reset();
+        this.mfaDone.set('Verificação em duas etapas desativada');
       },
       error: (err: unknown) => {
         this.mfaBusy.set(false);

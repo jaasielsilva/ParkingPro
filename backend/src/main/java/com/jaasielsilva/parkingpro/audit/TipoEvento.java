@@ -26,5 +26,6 @@ public enum TipoEvento {
     /** Webhook do WhatsApp recusado (token/assinatura invalidos). Nunca registrar o valor informado. */
     ATENDIMENTO_WEBHOOK_REJEITADO,
     ATENDIMENTO_CONFIG_ALTERADA,
-    ATENDIMENTO_TOKEN_GERADO
+    ATENDIMENTO_TOKEN_GERADO,
+    COMPROVANTE_REENVIADO
 }

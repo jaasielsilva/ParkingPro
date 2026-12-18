@@ -38,12 +38,10 @@ export class PatioMapa {
   readonly patios = input.required<Patio[]>();
 
   protected readonly rotulos = ROTULOS;
-  private readonly escolhida = signal<number | null>(null);
   private readonly setorEscolhido = signal(0);
 
-  protected readonly patio = computed(
-    () => this.patios().find((p) => p.empresaId === this.escolhida()) ?? this.patios()[0],
-  );
+  /** O painel mostra so o primeiro patio; os demais ficam na tela Mapa de Vagas. */
+  protected readonly patio = computed(() => this.patios()[0]);
 
   protected readonly totalSetores = computed(() =>
     Math.max(1, Math.ceil((this.patio()?.vagas.length ?? 0) / POR_SETOR)),
@@ -88,11 +86,6 @@ export class PatioMapa {
     [668, 260, 22],
     [668, 355, 19],
   ];
-
-  protected escolher(valor: string): void {
-    this.escolhida.set(Number(valor));
-    this.setorEscolhido.set(0);
-  }
 
   protected irPara(setor: number): void {
     this.setorEscolhido.set(setor);

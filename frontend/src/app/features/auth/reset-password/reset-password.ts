@@ -8,10 +8,11 @@ import { PASSWORD_MAX, PASSWORD_MIN } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthPage } from '../../../shared/auth-page/auth-page';
 import { passwordsMatch } from '../../../shared/password-match';
+import { Feedback } from '../../../shared/feedback/feedback';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [
+  imports: [Feedback, 
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

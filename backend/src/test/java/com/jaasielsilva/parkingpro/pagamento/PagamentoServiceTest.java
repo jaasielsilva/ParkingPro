@@ -3,6 +3,8 @@ package com.jaasielsilva.parkingpro.pagamento;
 import com.jaasielsilva.parkingpro.audit.AuditService;
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
+import com.jaasielsilva.parkingpro.mail.ComprovanteMailer;
 import com.jaasielsilva.parkingpro.mensalidade.Mensalidade;
 import com.jaasielsilva.parkingpro.mensalidade.MensalidadeRepository;
 import com.jaasielsilva.parkingpro.mensalidade.StatusMensalidade;
@@ -33,7 +35,10 @@ class PagamentoServiceTest {
     private final MensalidadeRepository mensalidades = mock(MensalidadeRepository.class);
     private final ClienteRepository clientes = mock(ClienteRepository.class);
     private final AuditService audit = mock(AuditService.class);
-    private final PagamentoService service = new PagamentoService(pagamentos, mensalidades, clientes, audit);
+    private final EmpresaRepository empresas = mock(EmpresaRepository.class);
+    private final ComprovanteMailer comprovantes = mock(ComprovanteMailer.class);
+    private final PagamentoService service =
+            new PagamentoService(pagamentos, mensalidades, clientes, audit, empresas, comprovantes);
     private final AuthPrincipal user = new AuthPrincipal(1L, "a@a.com", Papel.USER, 7L, UUID.randomUUID());
 
     private Cliente cliente;
