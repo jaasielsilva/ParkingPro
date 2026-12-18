@@ -1,0 +1,84 @@
+<app-page-header title="Canal do WhatsApp" subtitle="Configuração do atendimento automático">
+  <a class="pp-btn pp-btn--ghost" routerLink="/atendimento"><mat-icon>arrow_back</mat-icon>Voltar às conversas</a>
+</app-page-header>
+
+<app-feedback [mensagem]="erro()" />
+
+<section class="pp-card">
+  @if (config(); as c) {
+    @if (!c.canalDisponivel) {
+      <p class="hint" role="status">
+        O canal <strong>{{ c.canal }}</strong> não está ligado neste servidor (variáveis
+        <code>META_*</code> ou <code>WAHA_*</code>). Enquanto isso o assistente não consegue responder.
+      </p>
+    }
+  }
+
+  <form class="pp-form" [formGroup]="form" (ngSubmit)="salvar()">
+    <label>
+      Canal
+      <select class="pp-input" formControlName="canal">
+        @for (id of config()?.canaisInstalados ?? ['waha', 'meta']; track id) {
+          <option [value]="id">
+            {{ id === 'meta' ? 'Meta Cloud API (oficial)' : 'WAHA (apenas piloto)' }}
+          </option>
+        }
+      </select>
+    </label>
+    <label>
+      Número / sessão
+      <input class="pp-input" formControlName="instancia" maxlength="60" />
+      <span class="hint">{{ dicaInstancia() }}</span>
+    </label>
+    <label>
+      Assistente
+      <select class="pp-input" formControlName="ativo">
+        <option [ngValue]="false">Desligado</option>
+        <option [ngValue]="true">Ligado</option>
+      </select>
+    </label>
+    <label>
+      Modo de teste (opcional)
+      <input
+        class="pp-input"
+        formControlName="numerosTeste"
+        maxlength="500"
+        placeholder="(11) 98888-7777, (11) 97777-6666"
+      />
+      <span class="hint"
+        >Com números aqui, o assistente atende somente eles. Deixe vazio para atender todos.</span
+      >
+    </label>
+    <div class="pp-form__actions">
+      <button class="pp-btn" type="submit">Salvar</button>
+    </div>
+  </form>
+
+  <h3>Webhook</h3>
+  @if (enderecoWebhook()) {
+    <p class="hint">
+      Endereço que o provedor deve chamar (use o endereço público com HTTPS):
+      <code>{{ enderecoWebhook() }}</code>
+    </p>
+  }
+  @if (usaToken()) {
+    <p class="hint">
+      O WAHA envia o token no cabeçalho <code>X-Webhook-Token</code>.
+      {{ config()?.tokenConfigurado ? 'Já existe um token.' : 'Ainda não há token.' }}
+    </p>
+    <button class="pp-btn pp-btn--ghost" type="button" (click)="gerarToken()">
+      <mat-icon>key</mat-icon>{{ config()?.tokenConfigurado ? 'Gerar novo token' : 'Gerar token' }}
+    </button>
+    @if (token(); as t) {
+      <div class="form-success" role="status">
+        Copie agora, ele não será mostrado de novo:<br />
+        <code>{{ t.cabecalho }}: {{ t.token }}</code>
+      </div>
+    }
+  } @else {
+    <p class="hint">
+      A Meta não usa token: o webhook é validado pela assinatura do app e identificado pelo número. O
+      segredo do app e o texto de verificação ficam nas variáveis do servidor.
+    </p>
+  }
+</section>

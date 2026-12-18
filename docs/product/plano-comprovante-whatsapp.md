@@ -58,3 +58,6 @@ Portar do jus-modular, enxuto e adaptado ao pacote `com.jaasielsilva.parkingpro.
 | Banimento do número (WAHA) | Meta Cloud API em produção |
 | Dado financeiro em API externa | Interface trocável, política de privacidade, só o necessário no envio |
 | Custo da visão | Limite diário por tenant, só imagens/PDF válidos |
+
+## Caixa de conversas (entre as fases 1b e 2) — feita
+Tela no estilo do jus-modular: lista por cliente, histórico, assumir/responder/finalizar e painel do cliente (script 015, `ConversaService`, `/atendimento`). A tabela de pedidos virou o painel "Pedidos para a equipe" da conversa; a configuração do canal foi para `/atendimento/configuracao`.

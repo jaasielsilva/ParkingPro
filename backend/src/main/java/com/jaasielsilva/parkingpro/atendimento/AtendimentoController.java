@@ -5,6 +5,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,9 +49,11 @@ public class AtendimentoController {
     }
 
     private final AtendimentoService service;
+    private final ConversaService conversas;
 
-    public AtendimentoController(AtendimentoService service) {
+    public AtendimentoController(AtendimentoService service, ConversaService conversas) {
         this.service = service;
+        this.conversas = conversas;
     }
 
     @GetMapping("/config")
@@ -83,5 +87,58 @@ public class AtendimentoController {
     @PatchMapping("/pedidos/{id}")
     public PedidoResponse atualizarPedido(@PathVariable Long id, @Valid @RequestBody PedidoUpdate req) {
         return PedidoResponse.of(service.atualizarPedido(id, req.status(), req.observacao()));
+    }
+
+    // ---------- caixa de conversas ----------
+
+    public record MensagemRequest(@NotBlank @Size(max = 2000) String texto) {
+    }
+
+    @GetMapping("/conversas")
+    public ConversaService.Lista conversas(@RequestParam(defaultValue = "TODAS") ConversaService.Filtro filtro,
+                                           @RequestParam(required = false) String busca,
+                                           @RequestParam(defaultValue = "0") int pagina,
+                                           @RequestParam(defaultValue = "30") int tamanho) {
+        return conversas.listar(filtro, busca, pagina, tamanho);
+    }
+
+    @GetMapping("/conversas/{id}")
+    public ConversaService.Detalhe conversa(@PathVariable Long id) {
+        return conversas.detalhe(id);
+    }
+
+    @GetMapping("/conversas/{id}/mensagens")
+    public List<ConversaService.MensagemView> mensagens(@PathVariable Long id, @RequestParam(required = false) Long depois) {
+        return conversas.mensagens(id, depois);
+    }
+
+    @PostMapping("/conversas/{id}/lida")
+    public ResponseEntity<Void> lida(@PathVariable Long id) {
+        conversas.marcarLida(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/conversas/{id}/assumir")
+    public ConversaService.Resumo assumir(@PathVariable Long id, @AuthenticationPrincipal AuthPrincipal user) {
+        return conversas.assumir(id, user);
+    }
+
+    @PostMapping("/conversas/{id}/mensagens")
+    public ResponseEntity<ConversaService.MensagemView> responder(@PathVariable Long id, @Valid @RequestBody MensagemRequest req,
+                                                                  @AuthenticationPrincipal AuthPrincipal user) {
+        var acao = conversas.responder(id, req.texto(), user);
+        if (acao.enviar()) {
+            conversas.acordarFila();
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(acao.resultado());
+    }
+
+    @PostMapping("/conversas/{id}/finalizar")
+    public ConversaService.Resumo finalizar(@PathVariable Long id) {
+        var acao = conversas.finalizar(id);
+        if (acao.enviar()) {
+            conversas.acordarFila();
+        }
+        return acao.resultado();
     }
 }

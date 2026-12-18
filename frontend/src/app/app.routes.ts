@@ -74,6 +74,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/atendimento/atendimento').then((m) => m.Atendimento),
       },
       {
+        path: 'atendimento/configuracao',
+        title: 'Canal do WhatsApp',
+        loadComponent: () =>
+          import('./features/atendimento/configuracao/atendimento-config').then((m) => m.AtendimentoConfigPage),
+      },
+      {
         path: 'mapa-vagas',
         title: 'Mapa de Vagas',
         loadComponent: () => import('./features/mapa-vagas/mapa-vagas').then((m) => m.MapaVagas),

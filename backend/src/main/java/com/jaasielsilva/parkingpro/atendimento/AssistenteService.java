@@ -79,10 +79,16 @@ public class AssistenteService {
         }
         Optional<Cliente> cliente = clienteDe(conversa, telefone);
 
-        mensagens.save(new Mensagem(conversa.getId(), Mensagem.ENTRADA, Mensagem.CONTATO, texto, externalId));
-        Instant agora = Instant.now();
-        boolean expirou = Duration.between(conversa.getUltimaInteracao(), agora).compareTo(TIMEOUT_SESSAO) > 0;
-        conversa.setUltimaInteracao(agora);
+        Mensagem entrada = mensagens.save(new Mensagem(conversa.getId(), Mensagem.ENTRADA, Mensagem.CONTATO, texto, externalId));
+        boolean expirou = Duration.between(conversa.getUltimaInteracao(), Instant.now()).compareTo(TIMEOUT_SESSAO) > 0;
+        conversa.registrar(entrada);
+        if (conversa.getSituacao() == SituacaoConversa.EM_ATENDIMENTO) {
+            // Um atendente assumiu: o assistente se cala e a mensagem fica para ele (nao lida).
+            return false;
+        }
+        if (conversa.getSituacao() == SituacaoConversa.FINALIZADA) {
+            conversa.reabrirParaAssistente();
+        }
         if (!config.isAtivo()) {
             return false;
         }
@@ -157,6 +163,7 @@ public class AssistenteService {
 
     private boolean responder(AtendimentoConfig config, Conversa conversa, String texto) {
         Mensagem saida = mensagens.save(new Mensagem(conversa.getId(), Mensagem.SAIDA, Mensagem.BOT, texto, null));
+        conversa.registrar(saida);
         fila.enfileirar(saida.getId(), config.getCanal(), config.getInstancia(), conversa.getTelefone());
         return true;
     }

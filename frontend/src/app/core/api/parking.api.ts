@@ -4,6 +4,11 @@ import { Observable } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import {
   AtendimentoConfig,
+  DetalheConversa,
+  FiltroConversas,
+  ListaConversas,
+  MensagemConversa,
+  ConversaResumo,
   Cliente,
   Conciliacao,
   Dashboard,
@@ -12,11 +17,9 @@ import {
   Mensalidade,
   Page,
   Pagamento,
-  PedidosPagina,
   ResumoVagas,
   SituacaoMensalidade,
   StatusPagamento,
-  StatusPedido,
   StatusVaga,
   TokenWebhook,
   Vaga,
@@ -140,13 +143,30 @@ export class ParkingApi {
   gerarTokenWebhook(): Observable<TokenWebhook> {
     return this.http.post<TokenWebhook>(`${this.base}/atendimento/config/token`, null);
   }
-  pedidos(status: StatusPedido | '', pagina: number): Observable<PedidosPagina> {
-    let params = new HttpParams().set('pagina', pagina).set('tamanho', 20);
-    if (status) params = params.set('status', status);
-    return this.http.get<PedidosPagina>(`${this.base}/atendimento/pedidos`, { params });
+  conversas(filtro: FiltroConversas, busca: string, pagina = 0): Observable<ListaConversas> {
+    let params = new HttpParams().set('filtro', filtro).set('pagina', pagina).set('tamanho', 30);
+    if (busca) params = params.set('busca', busca);
+    return this.http.get<ListaConversas>(`${this.base}/atendimento/conversas`, { params });
   }
-  atualizarPedido(id: number, status: StatusPedido, observacao: string | null): Observable<unknown> {
-    return this.http.patch(`${this.base}/atendimento/pedidos/${id}`, { status, observacao });
+  conversa(id: number): Observable<DetalheConversa> {
+    return this.http.get<DetalheConversa>(`${this.base}/atendimento/conversas/${id}`);
+  }
+  /** Sem `depois`: as ultimas mensagens; com ele, so as mais novas que esse id. */
+  mensagensConversa(id: number, depois?: number): Observable<MensagemConversa[]> {
+    const params = depois ? new HttpParams().set('depois', depois) : undefined;
+    return this.http.get<MensagemConversa[]>(`${this.base}/atendimento/conversas/${id}/mensagens`, { params });
+  }
+  marcarConversaLida(id: number): Observable<unknown> {
+    return this.http.post(`${this.base}/atendimento/conversas/${id}/lida`, null);
+  }
+  assumirConversa(id: number): Observable<ConversaResumo> {
+    return this.http.post<ConversaResumo>(`${this.base}/atendimento/conversas/${id}/assumir`, null);
+  }
+  responderConversa(id: number, texto: string): Observable<MensagemConversa> {
+    return this.http.post<MensagemConversa>(`${this.base}/atendimento/conversas/${id}/mensagens`, { texto });
+  }
+  finalizarConversa(id: number): Observable<ConversaResumo> {
+    return this.http.post<ConversaResumo>(`${this.base}/atendimento/conversas/${id}/finalizar`, null);
   }
 
   vagas(empresaId?: number): Observable<MapaVagas> {

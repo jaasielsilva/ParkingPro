@@ -35,6 +35,23 @@ public class Conversa extends TenantScopedEntity {
     @Column(nullable = false, length = 30)
     private EstadoConversa estado = EstadoConversa.MENU;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private SituacaoConversa situacao = SituacaoConversa.ASSISTENTE;
+
+    @Column(name = "nao_lidas", nullable = false)
+    private int naoLidas;
+
+    @Column(name = "atendente_id")
+    private Long atendenteId;
+
+    @Column(name = "atendente_nome", length = 150)
+    private String atendenteNome;
+
+    /** Inicio da ultima mensagem, para a lista de conversas. */
+    @Column(length = 200)
+    private String previa;
+
     @Column(name = "ultima_interacao", nullable = false)
     private Instant ultimaInteracao;
 
@@ -64,6 +81,42 @@ public class Conversa extends TenantScopedEntity {
     public void setClienteId(Long clienteId) { this.clienteId = clienteId; }
     public EstadoConversa getEstado() { return estado; }
     public void setEstado(EstadoConversa estado) { this.estado = estado; }
+    public SituacaoConversa getSituacao() { return situacao; }
+    public int getNaoLidas() { return naoLidas; }
+    public Long getAtendenteId() { return atendenteId; }
+    public String getAtendenteNome() { return atendenteNome; }
+    public String getPrevia() { return previa; }
+
+    /** Guarda o inicio da mensagem e a hora; mensagem do contato conta como nao lida. */
+    public void registrar(Mensagem m) {
+        previa = m.getConteudo().length() > 200 ? m.getConteudo().substring(0, 200) : m.getConteudo();
+        ultimaInteracao = Instant.now();
+        if (Mensagem.ENTRADA.equals(m.getDirecao())) {
+            naoLidas++;
+        }
+    }
+
+    public void marcarLida() { naoLidas = 0; }
+
+    public void assumir(Long usuarioId, String nome) {
+        situacao = SituacaoConversa.EM_ATENDIMENTO;
+        atendenteId = usuarioId;
+        atendenteNome = nome;
+    }
+
+    public void finalizar() {
+        situacao = SituacaoConversa.FINALIZADA;
+        estado = EstadoConversa.MENU;
+        atendenteId = null;
+        atendenteNome = null;
+    }
+
+    /** Contato escreveu depois do encerramento: volta para o assistente. */
+    public void reabrirParaAssistente() {
+        situacao = SituacaoConversa.ASSISTENTE;
+        estado = EstadoConversa.MENU;
+    }
+
     public Instant getUltimaInteracao() { return ultimaInteracao; }
     public void setUltimaInteracao(Instant ultimaInteracao) { this.ultimaInteracao = ultimaInteracao; }
 }

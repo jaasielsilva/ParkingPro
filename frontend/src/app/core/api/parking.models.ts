@@ -114,23 +114,69 @@ export interface Dashboard {
 
 export type StatusPedido = 'NOVO' | 'EM_ATENDIMENTO' | 'RESOLVIDO';
 
-/** Pedido "falar com a equipe" aberto pelo assistente do WhatsApp. */
-export interface Pedido {
+export type SituacaoConversa = 'ASSISTENTE' | 'EM_ATENDIMENTO' | 'FINALIZADA';
+export type FiltroConversas = 'TODAS' | 'NAO_LIDAS' | 'EM_ATENDIMENTO' | 'FINALIZADAS';
+
+export interface ConversaResumo {
   id: number;
+  /** Nome do cliente cadastrado, ou o do WhatsApp, ou o telefone. */
   nome: string;
   telefone: string;
-  motivo: string;
-  status: StatusPedido;
-  observacao: string | null;
   clienteId: number | null;
-  criadoEm: string;
+  situacao: SituacaoConversa;
+  naoLidas: number;
+  previa: string | null;
+  atendenteId: number | null;
+  atendenteNome: string | null;
+  ultimaInteracao: string;
 }
 
-export interface PedidosPagina {
-  itens: Pedido[];
+export interface ContagensConversas {
+  todas: number;
+  naoLidas: number;
+  emAtendimento: number;
+  finalizadas: number;
+}
+
+export interface ListaConversas {
+  itens: ConversaResumo[];
   total: number;
   pagina: number;
   paginas: number;
+  contagens: ContagensConversas;
+}
+
+export interface MensagemConversa {
+  id: number;
+  direcao: 'ENTRADA' | 'SAIDA';
+  origem: 'CONTATO' | 'BOT' | 'ATENDENTE';
+  conteudo: string;
+  criadoEm: string;
+}
+
+export interface ClienteConversa {
+  id: number;
+  nome: string;
+  documento: string;
+  placa: string | null;
+  telefone: string | null;
+  valorMensalidade: number;
+  mensalidadesAbertas: number;
+  totalAberto: number;
+}
+
+export interface PedidoConversa {
+  id: number;
+  motivo: string;
+  status: StatusPedido;
+  observacao: string | null;
+  criadoEm: string;
+}
+
+export interface DetalheConversa {
+  conversa: ConversaResumo;
+  cliente: ClienteConversa | null;
+  pedidos: PedidoConversa[];
 }
 
 export interface AtendimentoConfig {

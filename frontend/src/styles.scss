@@ -98,6 +98,11 @@ a.pp-btn {
   text-decoration: none;
 }
 
+// Sem isto o link "fantasma" herdaria o branco acima e sumiria sobre o fundo claro.
+a.pp-btn.pp-btn--ghost {
+  color: var(--pp-blue);
+}
+
 .pp-card__title a {
   font: 600 13px Inter, Roboto, sans-serif;
   color: var(--pp-blue);

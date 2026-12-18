@@ -88,14 +88,16 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 ### 4.4 Auditoria
 Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): cadastro, login (sucesso/falha/MFA pendente), logout, logout de todos, reuso de refresh token, e-mail verificado, pedido/conclusão de redefinição de senha, troca de senha, MFA habilitado/desabilitado/falha, uso de código de recuperação. Cada evento guarda tipo, resultado, usuário, tenant, IP, `correlationId` e detalhe (**sem senhas/tokens/segredos**). Consulta: `GET /api/v1/admin/auditoria` (ADMIN, só do próprio tenant).
 
-### 4.4b Atendimento por WhatsApp (fases 1 e 1b)
+### 4.4b Atendimento por WhatsApp (fases 1, 1b e caixa de conversas)
 - Bot **receptivo** e de fluxo simples (ADR 0006, plano em `docs/product/plano-comprovante-whatsapp.md`): menu com uma opção, "falar com a equipe", que pede o motivo em uma frase e abre um pedido para a equipe. Só responde a quem escreveu primeiro; sessão expira em 30 min; `menu` reinicia.
 - Canais intercambiáveis: `meta` (Cloud API oficial, assinatura HMAC + `phone_number_id` único entre tenants) e `waha` (não oficial, só piloto; token por tenant guardado como SHA-256). Ambos **desligados por padrão** (`META_*`, `WAHA_*`).
 - Cliente reconhecido pelo telefone do remetente (só se houver exatamente um cliente ativo com o número); o bot nunca devolve dado do cadastro, só o primeiro nome.
 - Respostas saem por outbox (`atendimento_envio`), com novas tentativas (5 s a 30 min) e ordem por contato. Idempotência por id da mensagem; uma mensagem por contato por vez (`sp_getapplock`).
 - Modo de teste (`numeros_teste`): o bot só atende os números listados.
-- Tela `/atendimento` (Angular): lista de pedidos com filtro por situação, paginação, assumir/resolver/reabrir e link para abrir o contato no WhatsApp (toda a equipe); configuração do canal, modo de teste e geração do token do webhook (só `ADMIN`; o backend é quem autoriza).
-- **Ainda não há:** mídia/comprovante (fases 2 a 4; regra de placa + conta de destino no ADR 0006), rate limit no webhook, limpeza/retenção de mensagens e da outbox. Tela verificada só por testes automatizados, não no navegador.
+- **Caixa de conversas** (`/atendimento`, toda a equipe): lista de contatos/clientes (abas todas, não lidas, em atendimento, finalizadas; busca por nome, telefone ou texto de mensagem), histórico no estilo WhatsApp, painel do cliente (documento, placa, mensalidade, em aberto, pedidos para a equipe). Atualiza sozinha a cada 5 s (sem websocket).
+- Situação da conversa (`atendimento_conversa.situacao`, script 015) é separada do estado do bot: `ASSISTENTE` (bot responde), `EM_ATENDIMENTO` (um atendente assumiu: o bot se cala e as mensagens ficam como não lidas) e `FINALIZADA` (volta ao assistente quando o contato escrever). **Assumir** passa os pedidos NOVO para EM_ATENDIMENTO; **finalizar** envia o aviso de encerramento e resolve os pedidos abertos. Só quem assumiu (ou ADMIN) responde; outro atendente recebe 409. Ações usam a mesma trava por contato do bot.
+- Configuração do canal, modo de teste e token do webhook em `/atendimento/configuracao` (só `ADMIN`; o backend é quem autoriza).
+- **Ainda não há:** notas internas, tarefas/agendamento, transferir conversa entre atendentes, envio de mídia, mídia/comprovante (fases 2 a 4; regra de placa + conta de destino no ADR 0006), rate limit no webhook, limpeza/retenção de mensagens e da outbox. Tela coberta por testes automatizados; o backend foi exercitado contra SQL Server real, mas o envio real pelo WhatsApp (Meta/WAHA) ainda não foi testado.
 
 ### 4.5 Frontend
 - Telas públicas: login (com etapa de MFA), cadastro, esqueci a senha, redefinir senha, confirmar e-mail.
@@ -169,6 +171,7 @@ Scripts em `database/scripts/` (ver `database/README.md`):
 | 010 | Remove `nota` |
 | 011 | `empresa`, `cliente`, `vaga`, `mensalidade`, `pagamento` |
 | 014 | `atendimento_config`, `atendimento_conversa`, `atendimento_mensagem`, `atendimento_pedido`, `atendimento_envio` (outbox) |
+| 015 | `atendimento_conversa`: `situacao`, `nao_lidas`, `atendente_id/nome`, `previa` (caixa de conversas) |
 | 009 | Provisiona sequência de tenants, separa usuários legados e revoga suas sessões |
 
 A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sobre um banco com dados. A migration `009` inclui alterações de dados e revogação de sessões; faça backup e valide-a em homologação antes de aplicar em produção.
@@ -198,6 +201,8 @@ A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sob
 | `GET|POST /atendimento/webhook/{canal}` | pública (token por tenant ou assinatura HMAC) | Entrada do WhatsApp (`waha`, `meta`) |
 | `GET|PUT /atendimento/config`, `POST /atendimento/config/token` | ADMIN | Canal, número, ativar, modo de teste, token do webhook |
 | `GET /atendimento/pedidos`, `PATCH /atendimento/pedidos/{id}` | autenticado | Pedidos "falar com a equipe" abertos pelo bot |
+| `GET /atendimento/conversas?filtro=&busca=&pagina=`, `GET /atendimento/conversas/{id}`, `GET /atendimento/conversas/{id}/mensagens?depois=` | autenticado | Caixa de conversas: lista (com contagens), detalhe do cliente e histórico |
+| `POST /atendimento/conversas/{id}/lida|assumir|finalizar`, `POST /atendimento/conversas/{id}/mensagens` | autenticado | Marcar lida, assumir, finalizar e responder pelo WhatsApp |
 | `GET /dashboard?mes=` | autenticado | Painel |
 | `POST /admin/demo` | ADMIN, só com `APP_DEMO_ENABLED=true` | Dados de demonstração |
 | `GET /admin/auditoria` | `ADMIN` | Trilha de auditoria (paginada) |
