@@ -17,6 +17,7 @@ Estado completo da aplicação: `docs/ESTADO-ATUAL.md`.
 backend/                 API (pacote base com.jaasielsilva.parkingpro)
   auth/ (session, mfa, throttle, token)  user/  security/  tenant/  audit/  mail/  shared/
   empresa/ cliente/ vaga/ mensalidade/ pagamento/ (baixa + conciliação por CSV)  dashboard/  demo/ (dados de demonstração, off por padrão)
+  atendimento/ (bot de WhatsApp: webhook público, canais meta/waha, outbox; ADR 0006)
 frontend/                SPA: core/ (api, auth, config, navegação, tema), layout/ (shell com sidebar escura),
                          features/ (telas), shared/
 database/scripts/        scripts SQL numerados (NNN_descricao.sql) - fonte da verdade do schema

@@ -64,6 +64,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> {
                     a.requestMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
                      .requestMatchers(HttpMethod.GET, "/api/v1/auth/config").permitAll()
+                     // Webhooks do WhatsApp: sem JWT; cada canal se autentica (token por tenant ou assinatura HMAC).
+                     .requestMatchers("/api/v1/atendimento/webhook/*").permitAll()
                      .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll();
                     // Swagger: so acessivel quando explicitamente habilitado (nunca em producao) — SEC-001.
                     if (swaggerEnabled) {

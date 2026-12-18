@@ -22,5 +22,9 @@ public enum TipoEvento {
     /** Baixa (manual ou por planilha) de mensalidade: trilha financeira. Nunca registrar dados sensiveis alem de ids e valor. */
     PAGAMENTO_BAIXA,
     PAGAMENTO_CONFERIDO,
-    CONCILIACAO_IMPORTADA
+    CONCILIACAO_IMPORTADA,
+    /** Webhook do WhatsApp recusado (token/assinatura invalidos). Nunca registrar o valor informado. */
+    ATENDIMENTO_WEBHOOK_REJEITADO,
+    ATENDIMENTO_CONFIG_ALTERADA,
+    ATENDIMENTO_TOKEN_GERADO
 }

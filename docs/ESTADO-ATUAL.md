@@ -88,6 +88,14 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 ### 4.4 Auditoria
 Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): cadastro, login (sucesso/falha/MFA pendente), logout, logout de todos, reuso de refresh token, e-mail verificado, pedido/conclusão de redefinição de senha, troca de senha, MFA habilitado/desabilitado/falha, uso de código de recuperação. Cada evento guarda tipo, resultado, usuário, tenant, IP, `correlationId` e detalhe (**sem senhas/tokens/segredos**). Consulta: `GET /api/v1/admin/auditoria` (ADMIN, só do próprio tenant).
 
+### 4.4b Atendimento por WhatsApp (fase 1, só backend)
+- Bot **receptivo** e de fluxo simples (ADR 0006, plano em `docs/product/plano-comprovante-whatsapp.md`): menu com uma opção, "falar com a equipe", que pede o motivo em uma frase e abre um pedido para a equipe. Só responde a quem escreveu primeiro; sessão expira em 30 min; `menu` reinicia.
+- Canais intercambiáveis: `meta` (Cloud API oficial, assinatura HMAC + `phone_number_id` único entre tenants) e `waha` (não oficial, só piloto; token por tenant guardado como SHA-256). Ambos **desligados por padrão** (`META_*`, `WAHA_*`).
+- Cliente reconhecido pelo telefone do remetente (só se houver exatamente um cliente ativo com o número); o bot nunca devolve dado do cadastro, só o primeiro nome.
+- Respostas saem por outbox (`atendimento_envio`), com novas tentativas (5 s a 30 min) e ordem por contato. Idempotência por id da mensagem; uma mensagem por contato por vez (`sp_getapplock`).
+- Modo de teste (`numeros_teste`): o bot só atende os números listados.
+- **Ainda não há:** tela Angular (fase 1b), mídia/comprovante (fases 2 a 4), rate limit no webhook, limpeza/retenção de mensagens e da outbox.
+
 ### 4.5 Frontend
 - Telas públicas: login (com etapa de MFA), cadastro, esqueci a senha, redefinir senha, confirmar e-mail.
 - Área logada: layout com **cabeçalho**, **menu lateral** (gaveta no celular), **rodapé fixo no fim da janela**, tema claro/escuro, página **Segurança** (dados da conta, MFA, troca de senha, sair de todos os dispositivos).
@@ -159,6 +167,7 @@ Scripts em `database/scripts/` (ver `database/README.md`):
 | 008 | `nota` (**exemplo** de entidade com tenant; removida na 010) |
 | 010 | Remove `nota` |
 | 011 | `empresa`, `cliente`, `vaga`, `mensalidade`, `pagamento` |
+| 012 | `atendimento_config`, `atendimento_conversa`, `atendimento_mensagem`, `atendimento_pedido`, `atendimento_envio` (outbox) |
 | 009 | Provisiona sequência de tenants, separa usuários legados e revoga suas sessões |
 
 A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sobre um banco com dados. A migration `009` inclui alterações de dados e revogação de sessões; faça backup e valide-a em homologação antes de aplicar em produção.
@@ -185,6 +194,9 @@ A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sob
 | `GET/POST /vagas`, `POST /vagas/gerar`, `PATCH /vagas/{id}/status` | autenticado (gerar: ADMIN) | Mapa de vagas |
 | `GET /mensalidades?mes=`, `POST /mensalidades/gerar`, `POST /mensalidades/{id}/cancelar` | autenticado (gerar/cancelar: ADMIN) | Cobranças |
 | `GET /pagamentos`, `POST /pagamentos/baixa`, `POST /pagamentos/conciliacao`, `POST /pagamentos/{id}/confirmar|rejeitar` | autenticado | Baixa e conciliação |
+| `GET|POST /atendimento/webhook/{canal}` | pública (token por tenant ou assinatura HMAC) | Entrada do WhatsApp (`waha`, `meta`) |
+| `GET|PUT /atendimento/config`, `POST /atendimento/config/token` | ADMIN | Canal, número, ativar, modo de teste, token do webhook |
+| `GET /atendimento/pedidos`, `PATCH /atendimento/pedidos/{id}` | autenticado | Pedidos "falar com a equipe" abertos pelo bot |
 | `GET /dashboard?mes=` | autenticado | Painel |
 | `POST /admin/demo` | ADMIN, só com `APP_DEMO_ENABLED=true` | Dados de demonstração |
 | `GET /admin/auditoria` | `ADMIN` | Trilha de auditoria (paginada) |
@@ -309,7 +321,7 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 ## 16. Estrutura do repositório
 
 ```
-backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, dashboard/, demo/)
+backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, atendimento/, dashboard/, demo/)
 frontend/           Angular (core/, layout/, features/, shared/) + nginx (nginx/*.conf) + Dockerfile
 database/           scripts/ (000–008), post/grants.sql, apply.sh, README.md
 docs/               ESTADO-ATUAL.md (este), adr/ (0001–0003), product/ (PRD, checklist de lançamento)

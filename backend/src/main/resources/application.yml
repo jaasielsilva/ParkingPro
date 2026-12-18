@@ -87,6 +87,17 @@ app:
     enabled: ${APP_DEMO_ENABLED:false}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  # WhatsApp Cloud API (Meta): canal oficial, para producao. Desligado e sem credenciais por padrao.
+  meta:
+    enabled: ${META_ENABLED:false}
+    access-token: ${META_ACCESS_TOKEN:}
+    app-secret: ${META_APP_SECRET:}
+    verify-token: ${META_VERIFY_TOKEN:}
+  # WAHA (WhatsApp Web nao oficial): so para piloto, em numero descartavel. Desligado por padrao.
+  waha:
+    enabled: ${WAHA_ENABLED:false}
+    base-url: ${WAHA_BASE_URL:http://waha:3000}
+    api-key: ${WAHA_API_KEY:}
 
 springdoc:
   swagger-ui:

@@ -66,6 +66,14 @@ services:
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: "1025"
       MAIL_FROM: ${MAIL_FROM:-no-reply@parkingpro.local}
+      # Atendimento por WhatsApp (desligado por padrao). Meta = producao; WAHA = so piloto.
+      META_ENABLED: ${META_ENABLED:-false}
+      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
+      WAHA_ENABLED: ${WAHA_ENABLED:-false}
+      WAHA_BASE_URL: ${WAHA_BASE_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
 

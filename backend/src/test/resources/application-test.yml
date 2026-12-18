@@ -29,3 +29,15 @@ app:
     log-body: false
   cors:
     allowed-origins: http://localhost:3000
+  meta:
+    enabled: true
+    access-token: token-de-teste
+    app-secret: segredo-de-teste
+    verify-token: verifica-teste
+  waha:
+    enabled: true
+    base-url: http://localhost:1
+  atendimento:
+    envio:
+      # Sem varredura automatica: os testes conferem a outbox sem concorrer com o despachante.
+      varredura-ms: 3600000
