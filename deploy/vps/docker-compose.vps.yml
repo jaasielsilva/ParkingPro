@@ -31,9 +31,31 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SMTP_AUTH:-false}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: ${SMTP_AUTH:-false}
 
+  # WhatsApp nao oficial (WAHA), so para piloto com numero descartavel. Fica desligado ate rodar
+  # deploy/vps/configurar-waha.sh (que grava COMPOSE_PROFILES=waha no .env). Sem porta publica: o painel
+  # (QR code) so abre por tunel SSH em 127.0.0.1:3040.
+  waha:
+    image: devlikeapro/waha:latest
+    profiles: ["waha"]
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      WHATSAPP_API_KEY: ${WAHA_API_KEY:-}
+      WAHA_DASHBOARD_ENABLED: "true"
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USER:-admin}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:-}
+      WHATSAPP_SWAGGER_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3040:3000"
+    volumes:
+      - waha_sessions:/app/.sessions
+
   frontend:
     restart: unless-stopped
     ports: !override
       - "127.0.0.1:3030:80"
     volumes:
       - ./deploy/vps/real-ip.conf:/etc/nginx/conf.d/00-real-ip.conf:ro
+
+volumes:
+  waha_sessions:
