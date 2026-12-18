@@ -1,84 +1,201 @@
-<app-page-header title="Canal do WhatsApp" subtitle="Configuração do atendimento automático">
+<app-page-header title="Canal do WhatsApp" subtitle="Conecte o número que atende seus clientes">
   <a class="pp-btn pp-btn--ghost" routerLink="/atendimento"><mat-icon>arrow_back</mat-icon>Voltar às conversas</a>
 </app-page-header>
 
 <app-feedback [mensagem]="erro()" />
 
-<section class="pp-card">
-  @if (config(); as c) {
-    @if (!c.canalDisponivel) {
-      <p class="hint" role="status">
-        O canal <strong>{{ c.canal }}</strong> não está ligado neste servidor (variáveis
-        <code>META_*</code> ou <code>WAHA_*</code>). Enquanto isso o assistente não consegue responder.
-      </p>
-    }
-  }
-
-  <form class="pp-form" [formGroup]="form" (ngSubmit)="salvar()">
-    <label>
-      Canal
-      <select class="pp-input" formControlName="canal">
-        @for (id of config()?.canaisInstalados ?? ['waha', 'meta']; track id) {
-          <option [value]="id">
-            {{ id === 'meta' ? 'Meta Cloud API (oficial)' : 'WAHA (apenas piloto)' }}
-          </option>
+@if (config(); as c) {
+  <form class="config" [formGroup]="form" (ngSubmit)="salvar()">
+    <!-- Situação e checklist -->
+    <section class="painel painel--status" [class.painel--pronto]="pendentes() === 0" aria-labelledby="t-status">
+      <header class="painel__topo">
+        <span class="painel__icone" aria-hidden="true"
+          ><mat-icon>{{ pendentes() === 0 ? 'task_alt' : 'checklist' }}</mat-icon></span
+        >
+        <div>
+          <h2 id="t-status" class="painel__titulo">
+            {{ pendentes() === 0 ? 'Tudo pronto: o assistente está atendendo' : 'Falta pouco para o assistente atender' }}
+          </h2>
+          <p class="painel__sub">
+            {{
+              pendentes() === 0
+                ? 'Quem escrever para o número conectado recebe o menu automático.'
+                : pendentes() + (pendentes() === 1 ? ' etapa pendente' : ' etapas pendentes') + ' de ' + etapas().length + '.'
+            }}
+          </p>
+        </div>
+      </header>
+      <ol class="etapas">
+        @for (e of etapas(); track e.titulo) {
+          <li class="etapa" [class.etapa--ok]="e.ok">
+            <mat-icon class="etapa__marca" aria-hidden="true">{{ e.ok ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+            <div>
+              <strong>{{ e.titulo }}</strong>
+              <span class="etapa__detalhe">{{ e.detalhe }}</span>
+            </div>
+            <span class="selo" [class.selo--ok]="e.ok">{{ e.ok ? 'Ok' : 'Pendente' }}</span>
+          </li>
         }
-      </select>
-    </label>
-    <label>
-      Número / sessão
-      <input class="pp-input" formControlName="instancia" maxlength="60" />
-      <span class="hint">{{ dicaInstancia() }}</span>
-    </label>
-    <label>
-      Assistente
-      <select class="pp-input" formControlName="ativo">
-        <option [ngValue]="false">Desligado</option>
-        <option [ngValue]="true">Ligado</option>
-      </select>
-    </label>
-    <label>
-      Modo de teste (opcional)
-      <input
-        class="pp-input"
-        formControlName="numerosTeste"
-        maxlength="500"
-        placeholder="(11) 98888-7777, (11) 97777-6666"
-      />
-      <span class="hint"
-        >Com números aqui, o assistente atende somente eles. Deixe vazio para atender todos.</span
-      >
-    </label>
-    <div class="pp-form__actions">
-      <button class="pp-btn" type="submit">Salvar</button>
+      </ol>
+    </section>
+
+    <!-- Conexão -->
+    <section class="painel" aria-labelledby="t-conexao">
+      <header class="painel__topo">
+        <span class="painel__icone" aria-hidden="true"><mat-icon>hub</mat-icon></span>
+        <div>
+          <h2 id="t-conexao" class="painel__titulo">Conexão</h2>
+          <p class="painel__sub">Escolha por onde as mensagens chegam e saem.</p>
+        </div>
+      </header>
+
+      <fieldset class="opcoes">
+        <legend class="sr-only">Canal</legend>
+        @for (id of c.canaisInstalados; track id) {
+          <label class="opcao" [class.opcao--ativa]="form.controls.canal.value === id">
+            <input type="radio" formControlName="canal" [value]="id" />
+            <span class="opcao__corpo">
+              <strong>{{ id === 'meta' ? 'Meta Cloud API' : 'WAHA' }}</strong>
+              <span class="selo" [class.selo--ok]="id === 'meta'">{{ id === 'meta' ? 'Oficial' : 'Apenas piloto' }}</span>
+              <span class="opcao__texto">
+                {{
+                  id === 'meta'
+                    ? 'API oficial do WhatsApp. Recomendada para produção, sem risco de banimento do número.'
+                    : 'Conexão não oficial por QR code. Use com um número descartável: o número pode ser banido.'
+                }}
+              </span>
+            </span>
+          </label>
+        }
+      </fieldset>
+
+      <label class="campo">
+        <span class="campo__rotulo">{{ rotuloInstancia() }}</span>
+        <input class="pp-input" formControlName="instancia" maxlength="60" autocomplete="off" />
+        <span class="hint">{{ dicaInstancia() }}</span>
+        @if (form.controls.instancia.touched && form.controls.instancia.invalid) {
+          <span class="campo__erro" role="alert">Informe o número ou a sessão.</span>
+        }
+      </label>
+    </section>
+
+    <!-- Funcionamento -->
+    <section class="painel" aria-labelledby="t-func">
+      <header class="painel__topo">
+        <span class="painel__icone" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+        <div>
+          <h2 id="t-func" class="painel__titulo">Funcionamento do assistente</h2>
+          <p class="painel__sub">Quando e para quem o assistente responde.</p>
+        </div>
+      </header>
+
+      <label class="interruptor">
+        <span>
+          <strong>Assistente {{ ligado() ? 'ligado' : 'desligado' }}</strong>
+          <span class="hint">{{
+            ligado()
+              ? 'O assistente responde com o menu a quem escrever. Você pode assumir qualquer conversa na caixa.'
+              : 'As mensagens continuam chegando na caixa de conversas, mas o assistente não responde.'
+          }}</span>
+        </span>
+        <input type="checkbox" role="switch" formControlName="ativo" [attr.aria-checked]="ligado()" />
+        <span class="interruptor__trilho" aria-hidden="true"></span>
+      </label>
+
+      <label class="campo">
+        <span class="campo__rotulo">Modo de teste <span class="opcional">(opcional)</span></span>
+        <textarea
+          class="pp-input"
+          rows="2"
+          formControlName="numerosTeste"
+          maxlength="500"
+          placeholder="(11) 98888-7777, (11) 97777-6666"
+        ></textarea>
+        <span class="hint"
+          >Números de quem pode conversar com o assistente (os celulares de teste, não o número conectado ao WhatsApp).
+          Aceita com ou sem 55, ex.: 5511958684903. Separe por vírgula.</span
+        >
+        <span class="hint"
+          >{{
+            form.controls.numerosTeste.value.trim()
+              ? 'Só esses números são atendidos; o resto é ignorado.'
+              : 'Vazio: atende todos os contatos. Grupos do WhatsApp são sempre ignorados.'
+          }}</span
+        >
+      </label>
+    </section>
+
+    <!-- Webhook -->
+    <section class="painel" aria-labelledby="t-webhook">
+      <header class="painel__topo">
+        <span class="painel__icone" aria-hidden="true"><mat-icon>link</mat-icon></span>
+        <div>
+          <h2 id="t-webhook" class="painel__titulo">Webhook</h2>
+          <p class="painel__sub">Dados que o provedor precisa para entregar as mensagens ao sistema.</p>
+        </div>
+      </header>
+
+      @if (enderecoWebhook()) {
+        <div class="campo">
+          <span class="campo__rotulo">Endereço do webhook</span>
+          <div class="copiavel">
+            <code>{{ enderecoWebhook() }}</code>
+            <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" (click)="copiar(enderecoWebhook(), 'Endereço')">
+              <mat-icon>content_copy</mat-icon>Copiar
+            </button>
+          </div>
+          <span class="hint">Use o endereço público, com HTTPS.</span>
+        </div>
+      }
+
+      @if (usaToken()) {
+        <div class="campo">
+          <span class="campo__rotulo">Token de segurança</span>
+          <div class="token-linha">
+            <span class="selo" [class.selo--ok]="c.tokenConfigurado">{{ c.tokenConfigurado ? 'Configurado' : 'Não gerado' }}</span>
+            <span class="hint"
+              >O WAHA envia o token no cabeçalho <code>X-Webhook-Token</code>. Por segurança, ele só aparece uma vez.</span
+            >
+            <button type="button" class="pp-btn pp-btn--ghost" (click)="gerarToken()">
+              <mat-icon>key</mat-icon>{{ c.tokenConfigurado ? 'Gerar novo token' : 'Gerar token' }}
+            </button>
+          </div>
+        </div>
+
+        @if (token(); as t) {
+          <div class="token-novo" role="status">
+            <div class="token-novo__aviso">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <strong>Copie agora. Este token não será mostrado de novo.</strong>
+            </div>
+            <div class="copiavel">
+              <code>{{ t.token }}</code>
+              <button type="button" class="pp-btn pp-btn--small" (click)="copiar(t.token, 'Token')">
+                <mat-icon>content_copy</mat-icon>Copiar token
+              </button>
+            </div>
+            <span class="hint">Cabeçalho: <code>{{ t.cabecalho }}</code></span>
+          </div>
+        }
+      } @else {
+        <p class="hint">
+          A Meta não usa token: o webhook é validado pela assinatura do app e identificado pelo número. O segredo do app
+          e o texto de verificação ficam nas variáveis do servidor.
+        </p>
+      }
+    </section>
+
+    <!-- Barra de salvar -->
+    <div class="barra" [class.barra--alterado]="form.dirty">
+      <span class="barra__texto">{{ form.dirty ? 'Você tem alterações não salvas.' : 'Nenhuma alteração pendente.' }}</span>
+      <button type="button" class="pp-btn pp-btn--ghost" [disabled]="!form.dirty || salvando()" (click)="descartar()">
+        Descartar
+      </button>
+      <button type="submit" class="pp-btn" [disabled]="!form.dirty || salvando()">
+        {{ salvando() ? 'Salvando…' : 'Salvar alterações' }}
+      </button>
     </div>
   </form>
-
-  <h3>Webhook</h3>
-  @if (enderecoWebhook()) {
-    <p class="hint">
-      Endereço que o provedor deve chamar (use o endereço público com HTTPS):
-      <code>{{ enderecoWebhook() }}</code>
-    </p>
-  }
-  @if (usaToken()) {
-    <p class="hint">
-      O WAHA envia o token no cabeçalho <code>X-Webhook-Token</code>.
-      {{ config()?.tokenConfigurado ? 'Já existe um token.' : 'Ainda não há token.' }}
-    </p>
-    <button class="pp-btn pp-btn--ghost" type="button" (click)="gerarToken()">
-      <mat-icon>key</mat-icon>{{ config()?.tokenConfigurado ? 'Gerar novo token' : 'Gerar token' }}
-    </button>
-    @if (token(); as t) {
-      <div class="form-success" role="status">
-        Copie agora, ele não será mostrado de novo:<br />
-        <code>{{ t.cabecalho }}: {{ t.token }}</code>
-      </div>
-    }
-  } @else {
-    <p class="hint">
-      A Meta não usa token: o webhook é validado pela assinatura do app e identificado pelo número. O
-      segredo do app e o texto de verificação ficam nas variáveis do servidor.
-    </p>
-  }
-</section>
+} @else {
+  <p class="hint">Carregando a configuração…</p>
+}

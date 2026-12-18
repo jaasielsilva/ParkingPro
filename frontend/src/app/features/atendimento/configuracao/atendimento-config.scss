@@ -1,0 +1,383 @@
+// Configuracao do canal: cards por assunto numa coluna central, barra de salvar fixa. Cores so por tokens do tema.
+:host {
+  display: block;
+}
+
+.config {
+  display: grid;
+  gap: 16px;
+  max-width: 920px;
+  margin: 0 auto;
+  padding-bottom: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// ---------- cartao ----------
+.painel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--pp-radius);
+
+  &--status {
+    border-left: 4px solid var(--pp-yellow);
+  }
+
+  &--pronto {
+    border-left-color: var(--pp-green);
+  }
+}
+
+.painel__topo {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.painel__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pp-blue) 12%, transparent);
+  color: var(--pp-blue);
+
+  .painel--pronto & {
+    background: color-mix(in srgb, var(--pp-green) 14%, transparent);
+    color: var(--pp-green);
+  }
+}
+
+.painel__titulo {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.painel__sub {
+  margin: 2px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 13px;
+}
+
+// ---------- checklist ----------
+.etapas {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.etapa {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+
+  strong {
+    display: block;
+  }
+
+  &--ok .etapa__marca {
+    color: var(--pp-green);
+  }
+}
+
+.etapa__marca {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.etapa__detalhe {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 13px;
+}
+
+.selo {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pp-yellow) 22%, transparent);
+  color: #8a5a00;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &--ok {
+    background: color-mix(in srgb, var(--pp-green) 16%, transparent);
+    color: #15803d;
+  }
+}
+
+// ---------- campos ----------
+.campo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.campo__rotulo {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.opcional {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 400;
+}
+
+.campo__erro {
+  color: var(--pp-red);
+  font-size: 12px;
+}
+
+textarea.pp-input {
+  height: auto;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  resize: vertical;
+  font: inherit;
+}
+
+// ---------- escolha do canal ----------
+.opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.opcao {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    cursor: pointer;
+  }
+
+  &:hover {
+    border-color: var(--pp-blue);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--pp-blue);
+    outline-offset: 2px;
+  }
+
+  &--ativa {
+    border-color: var(--pp-blue);
+    background: color-mix(in srgb, var(--pp-blue) 7%, transparent);
+    box-shadow: 0 0 0 1px var(--pp-blue);
+  }
+}
+
+.opcao__corpo {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.opcao__texto {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 13px;
+}
+
+// ---------- interruptor ----------
+.interruptor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px;
+  cursor: pointer;
+
+  strong {
+    display: block;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--pp-blue);
+    outline-offset: 2px;
+  }
+}
+
+.interruptor__trilho {
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--mat-sys-outline);
+  transition: background 0.15s;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s;
+  }
+}
+
+.interruptor input:checked ~ .interruptor__trilho {
+  background: var(--pp-green);
+
+  &::after {
+    transform: translateX(20px);
+  }
+}
+
+// ---------- webhook ----------
+.copiavel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  background: var(--mat-sys-surface-container, color-mix(in srgb, var(--mat-sys-on-surface) 5%, transparent));
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+
+  code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+
+  .pp-btn {
+    flex-shrink: 0;
+  }
+}
+
+.token-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+
+  .hint {
+    flex: 1 1 260px;
+  }
+}
+
+.token-novo {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--pp-yellow) 60%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pp-yellow) 12%, transparent);
+}
+
+.token-novo__aviso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8a5a00;
+}
+
+// ---------- barra de salvar ----------
+.barra {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--pp-radius);
+  box-shadow: 0 -4px 14px color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+
+  &--alterado {
+    border-color: var(--pp-blue);
+  }
+}
+
+.barra__texto {
+  flex: 1;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .painel {
+    padding: 14px;
+  }
+
+  .etapa {
+    grid-template-columns: auto 1fr;
+
+    .selo {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+
+  .copiavel {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .barra {
+    flex-wrap: wrap;
+
+    .barra__texto {
+      flex-basis: 100%;
+    }
+
+    .pp-btn {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+}
