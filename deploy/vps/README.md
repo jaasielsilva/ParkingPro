@@ -10,14 +10,14 @@ etapa, a produção não muda (se falhar já no servidor, veja o log do job).
 |---|---|
 | Abrir / fechar o cadastro de contas | `bash deploy/vps/cadastro.sh abrir` / `fechar` |
 | Configurar envio real de e-mail | `bash deploy/vps/configurar-email.sh` |
-| Ligar o WhatsApp de piloto (WAHA, numero descartavel) / desligar | `bash deploy/vps/configurar-waha.sh` / `... desligar`; depois `bash deploy/vps/waha-sessao.sh` (pede o token gerado na tela Atendimento) |
+| Ligar o WhatsApp de piloto (WAHA, numero descartavel) / desligar | `bash deploy/vps/configurar-waha.sh` / `... desligar`; depois, na tela Atendimento > Canal do WhatsApp, **Conectar número** (o QR aparece na própria tela e o token do webhook é criado sozinho). `waha-sessao.sh` fica só como alternativa manual |
 | Backup agora | `bash deploy/vps/backup.sh` (diário às 03:30, em `/var/backups/parkingpro`) |
 | Logs | `docker compose -p parkingpro logs -f backend` |
 
 Sem SMTP configurado, os e-mails ficam no Mailpit: `ssh -L 8027:127.0.0.1:8027 root@187.77.245.121` e abra
 http://localhost:8027.
 
-Painel do WAHA (QR code): `ssh -L 3040:127.0.0.1:3040 root@187.77.245.121` e abra http://localhost:3040/dashboard (usuario e senha em `WAHA_DASHBOARD_*` no `.env`). O WAHA nao tem porta publica.
+Painel do WAHA (alternativa manual ao QR da tela): `ssh -L 3040:127.0.0.1:3040 root@187.77.245.121` e abra http://localhost:3040/dashboard (usuario e senha em `WAHA_DASHBOARD_*` no `.env`). O WAHA nao tem porta publica.
 
 ## Cuidados
 - O `.env` do servidor tem a chave do MFA e da fila de e-mail: guarde uma cópia fora dele.

@@ -30,10 +30,11 @@ printf 'WAHA_ENABLED=true\nWAHA_BASE_URL=http://waha:3000\nCOMPOSE_PROFILES=waha
 cat <<MSG
 
 WAHA no ar. Proximos passos:
- 1. Na tela Atendimento do ParkingPro (como ADMIN): canal WAHA, sessao "default", numero de teste, ligar, salvar
-    e "Gerar token". Copie o token (aparece uma vez).
- 2. No servidor: bash deploy/vps/waha-sessao.sh   (pede o token, cria a sessao e liga o webhook)
- 3. No seu computador: ssh -L 3040:127.0.0.1:3040 root@187.77.245.121  e abra http://localhost:3040/dashboard
-    Usuario e senha do painel: WAHA_DASHBOARD_USER e WAHA_DASHBOARD_PASSWORD no .env do servidor.
-    Escaneie o QR com o numero descartavel (WhatsApp > Aparelhos conectados).
+ 1. Na tela Atendimento do ParkingPro (como ADMIN) > Canal do WhatsApp: canal WAHA, sessao "default",
+    numero de teste, ligar o assistente e salvar.
+ 2. No cartao "Numero do WhatsApp": Conectar numero. O QR aparece na propria tela; escaneie com o numero
+    descartavel (WhatsApp > Aparelhos conectados). O token do webhook e criado sozinho.
+ Alternativa manual (so se a tela nao servir): bash deploy/vps/waha-sessao.sh e o painel do WAHA por tunel SSH:
+    ssh -L 3040:127.0.0.1:3040 root@187.77.245.121  ->  http://localhost:3040/dashboard
+    (usuario e senha: WAHA_DASHBOARD_USER e WAHA_DASHBOARD_PASSWORD no .env do servidor).
 MSG

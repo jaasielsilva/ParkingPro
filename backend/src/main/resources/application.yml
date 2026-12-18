@@ -98,6 +98,8 @@ app:
     enabled: ${WAHA_ENABLED:false}
     base-url: ${WAHA_BASE_URL:http://waha:3000}
     api-key: ${WAHA_API_KEY:}
+    # Endereco do webhook como o WAHA enxerga a API (rede interna do Docker), usado ao criar a sessao pela tela.
+    webhook-url: ${WAHA_WEBHOOK_URL:http://backend:8080/api/v1/atendimento/webhook/waha}
 
 springdoc:
   swagger-ui:

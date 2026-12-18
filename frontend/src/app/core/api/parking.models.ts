@@ -191,6 +191,28 @@ export interface AtendimentoConfig {
   canaisInstalados: string[];
 }
 
+export type EstadoConexao =
+  | 'NAO_APLICAVEL'
+  | 'INDISPONIVEL'
+  | 'SEM_SESSAO'
+  | 'INICIANDO'
+  | 'AGUARDANDO_QR'
+  | 'CONECTADO'
+  | 'PARADA'
+  | 'FALHA';
+
+/** Estado do numero de WhatsApp (canal WAHA) conectado por QR code. */
+export interface ConexaoWhatsapp {
+  estado: EstadoConexao;
+  /** So com estado CONECTADO. */
+  numero: string | null;
+}
+
+/** QR code como data URL (imagem), renovado pelo WhatsApp a cada poucos segundos. */
+export interface QrWhatsapp {
+  imagem: string;
+}
+
 /** O token so aparece nesta resposta; no servidor fica apenas o hash. */
 export interface TokenWebhook {
   token: string;

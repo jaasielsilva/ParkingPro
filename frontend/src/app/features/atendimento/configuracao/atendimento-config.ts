@@ -1,11 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { mensagemDeErro } from '../../../core/api/format';
+import { formatarTelefone, mensagemDeErro } from '../../../core/api/format';
 import { ParkingApi } from '../../../core/api/parking.api';
-import { AtendimentoConfig, TokenWebhook } from '../../../core/api/parking.models';
+import { AtendimentoConfig, ConexaoWhatsapp, TokenWebhook } from '../../../core/api/parking.models';
 import { FeedbackService } from '../../../core/feedback/feedback.service';
 import { Feedback } from '../../../shared/feedback/feedback';
 import { PageHeader } from '../../../shared/page-header/page-header';
@@ -26,7 +26,7 @@ interface Etapa {
   templateUrl: './atendimento-config.html',
   styleUrl: './atendimento-config.scss',
 })
-export class AtendimentoConfigPage implements OnInit {
+export class AtendimentoConfigPage implements OnInit, OnDestroy {
   private readonly api = inject(ParkingApi);
   private readonly fb = inject(FormBuilder);
   private readonly feedback = inject(FeedbackService);
@@ -35,6 +35,11 @@ export class AtendimentoConfigPage implements OnInit {
   protected readonly erro = signal('');
   protected readonly token = signal<TokenWebhook | null>(null);
   protected readonly salvando = signal(false);
+  protected readonly conexao = signal<ConexaoWhatsapp | null>(null);
+  protected readonly qr = signal<string | null>(null);
+  protected readonly conectando = signal(false);
+  protected readonly formatarTelefone = formatarTelefone;
+  private timer?: ReturnType<typeof setInterval>;
 
   protected readonly form = this.fb.nonNullable.group({
     canal: ['waha', [Validators.required, Validators.maxLength(20)]],
@@ -49,6 +54,11 @@ export class AtendimentoConfigPage implements OnInit {
     initialValue: this.form.controls.ativo.value,
   });
 
+  /** O cartao do QR so existe quando o canal salvo e o WAHA e ele esta ligado no servidor. */
+  protected readonly mostraConexao = computed(() => {
+    const c = this.config();
+    return !!c && c.canal === 'waha' && c.canalDisponivel;
+  });
   protected readonly usaToken = computed(() => this.canalEscolhido() !== 'meta');
   protected readonly ligado = computed(() => this.ativoEscolhido());
   protected readonly rotuloInstancia = computed(() =>
@@ -85,7 +95,15 @@ export class AtendimentoConfigPage implements OnInit {
         titulo: 'Token do webhook gerado',
         detalhe: c.tokenConfigurado
           ? 'O WAHA já consegue se identificar.'
-          : 'Gere o token e informe-o no WAHA (deploy/vps/waha-sessao.sh).',
+          : 'Gerado sozinho quando você conectar o número (ou gere manualmente em Webhook).',
+      });
+      const conectado = this.conexao()?.estado === 'CONECTADO';
+      etapas.push({
+        ok: conectado,
+        titulo: 'Número do WhatsApp conectado',
+        detalhe: conectado
+          ? `Conectado: ${formatarTelefone(this.conexao()?.numero)}.`
+          : 'Leia o QR code no cartão "Número do WhatsApp".',
       });
     }
     etapas.push({
@@ -99,6 +117,14 @@ export class AtendimentoConfigPage implements OnInit {
 
   ngOnInit(): void {
     this.carregar();
+    // Acompanha a conexao enquanto a pagina esta aberta (o QR muda a cada poucos segundos).
+    this.timer = setInterval(() => {
+      if (!document.hidden) this.atualizarConexao();
+    }, 4000);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.timer);
   }
 
   protected salvar(): void {
@@ -109,6 +135,7 @@ export class AtendimentoConfigPage implements OnInit {
       next: (c) => {
         this.salvando.set(false);
         this.aplicar(c);
+        this.atualizarConexao();
         void this.feedback.sucesso('Configuração salva');
       },
       error: (e) => {
@@ -144,6 +171,66 @@ export class AtendimentoConfigPage implements OnInit {
     });
   }
 
+  protected conectar(): void {
+    this.erro.set('');
+    this.conectando.set(true);
+    this.api.conectarWhatsapp().subscribe({
+      next: (c) => {
+        this.conectando.set(false);
+        this.conexao.set(c);
+        this.carregar(true); // o token foi gerado pelo servidor: atualiza o checklist
+      },
+      error: (e) => {
+        this.conectando.set(false);
+        this.erro.set(mensagemDeErro(e));
+      },
+    });
+  }
+
+  protected async desconectar(): Promise<void> {
+    const conectado = this.conexao()?.estado === 'CONECTADO';
+    if (
+      conectado &&
+      !(await this.feedback.confirmar({
+        titulo: 'Desconectar o WhatsApp?',
+        mensagem: 'O assistente deixa de responder até você conectar um número de novo.',
+        confirmar: 'Desconectar',
+      }))
+    ) {
+      return;
+    }
+    this.erro.set('');
+    this.api.desconectarWhatsapp().subscribe({
+      next: (c) => {
+        this.conexao.set(c);
+        this.qr.set(null);
+        if (conectado) void this.feedback.sucesso('WhatsApp desconectado');
+      },
+      error: (e) => this.erro.set(mensagemDeErro(e)),
+    });
+  }
+
+  protected atualizarConexao(): void {
+    if (!this.mostraConexao()) return;
+    this.api.conexaoWhatsapp().subscribe({
+      next: (c) => {
+        this.conexao.set(c);
+        if (c.estado === 'AGUARDANDO_QR') this.buscarQr();
+        else this.qr.set(null);
+      },
+      error: () => this.conexao.set({ estado: 'INDISPONIVEL', numero: null }),
+    });
+  }
+
+  private buscarQr(): void {
+    this.api.qrWhatsapp().subscribe({
+      next: (q) => {
+        if (q.imagem !== this.qr()) this.qr.set(q.imagem);
+      },
+      error: () => undefined, // o proximo ciclo tenta de novo; o QR ainda pode estar sendo gerado
+    });
+  }
+
   protected async copiar(texto: string, o_que: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(texto);
@@ -156,7 +243,11 @@ export class AtendimentoConfigPage implements OnInit {
   /** `soStatus`: atualiza so o que esta salvo (checklist), sem apagar o que a pessoa editou e ainda nao salvou. */
   private carregar(soStatus = false): void {
     this.api.atendimentoConfig().subscribe({
-      next: (c) => (soStatus ? this.config.set(c) : this.aplicar(c)),
+      next: (c) => {
+        if (soStatus) this.config.set(c);
+        else this.aplicar(c);
+        this.atualizarConexao();
+      },
       error: (e) => this.erro.set(mensagemDeErro(e)),
     });
   }

@@ -50,10 +50,12 @@ public class AtendimentoController {
 
     private final AtendimentoService service;
     private final ConversaService conversas;
+    private final ConexaoService conexao;
 
-    public AtendimentoController(AtendimentoService service, ConversaService conversas) {
+    public AtendimentoController(AtendimentoService service, ConversaService conversas, ConexaoService conexao) {
         this.service = service;
         this.conversas = conversas;
+        this.conexao = conexao;
     }
 
     @GetMapping("/config")
@@ -73,6 +75,30 @@ public class AtendimentoController {
     @PreAuthorize("hasRole('ADMIN')")
     public AtendimentoService.TokenGerado gerarToken(@AuthenticationPrincipal AuthPrincipal user) {
         return service.gerarToken(user);
+    }
+
+    @GetMapping("/config/conexao")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ConexaoService.Conexao conexao() {
+        return conexao.estado();
+    }
+
+    @GetMapping("/config/conexao/qr")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ConexaoService.QrCode qr() {
+        return conexao.qr();
+    }
+
+    @PostMapping("/config/conexao/conectar")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ConexaoService.Conexao conectar(@AuthenticationPrincipal AuthPrincipal user) {
+        return conexao.conectar(user);
+    }
+
+    @PostMapping("/config/conexao/desconectar")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ConexaoService.Conexao desconectar(@AuthenticationPrincipal AuthPrincipal user) {
+        return conexao.desconectar(user);
     }
 
     @GetMapping("/pedidos")

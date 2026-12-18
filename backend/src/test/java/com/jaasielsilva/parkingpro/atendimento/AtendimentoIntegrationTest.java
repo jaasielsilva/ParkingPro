@@ -399,4 +399,93 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
         mvc.perform(post("/api/v1/atendimento/config/token").header("Authorization", "Bearer " + a.token()))
                 .andExpect(status().isBadRequest());
     }
+
+    // ---------- conexao do numero (QR code) pela tela ----------
+
+    private ResultActions conexao(Conta c, String metodo, String caminho) throws Exception {
+        var req = "GET".equals(metodo) ? get("/api/v1/atendimento/config/conexao" + caminho)
+                : post("/api/v1/atendimento/config/conexao" + caminho);
+        return mvc.perform(req.header("Authorization", "Bearer " + c.token()));
+    }
+
+    @Test
+    void conectarCriaASessaoComUmTokenQueValeNoWebhookEMostraOQr() throws Exception {
+        Conta a = novaConta();
+        String sessao = "sessao-" + a.tenantId();
+        configurar(a, "waha", sessao, false, null).andExpect(status().isOk());
+
+        when(waha.sessao(sessao)).thenReturn(java.util.Optional.empty());
+        conexao(a, "GET", "").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("SEM_SESSAO"));
+
+        conexao(a, "POST", "/conectar").andExpect(status().isOk());
+        ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
+        verify(waha).criarSessao(eq(sessao), contains("/api/v1/atendimento/webhook/waha"), token.capture());
+        // O token entregue ao WAHA e o que o webhook aceita, e a tela passa a mostrar "token configurado".
+        wahaMensagem(token.getValue(), "wamid.c1", "5511999990001", "oi").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/atendimento/config").header("Authorization", "Bearer " + a.token()))
+                .andExpect(jsonPath("$.tokenConfigurado").value(true));
+
+        when(waha.sessao(sessao)).thenReturn(java.util.Optional.of(new WahaClient.Sessao("SCAN_QR_CODE", null, sessao)));
+        when(waha.qr(sessao)).thenReturn(java.util.Optional.of(new WahaClient.Qr("image/png", "QUJD")));
+        conexao(a, "GET", "").andExpect(jsonPath("$.estado").value("AGUARDANDO_QR"));
+        conexao(a, "GET", "/qr").andExpect(status().isOk()).andExpect(jsonPath("$.imagem").value("data:image/png;base64,QUJD"));
+
+        when(waha.sessao(sessao)).thenReturn(java.util.Optional.of(new WahaClient.Sessao("WORKING", "5511958684903", sessao)));
+        conexao(a, "GET", "").andExpect(jsonPath("$.estado").value("CONECTADO")).andExpect(jsonPath("$.numero").value("5511958684903"));
+    }
+
+    @Test
+    void naoConectaDeNovoQuemJaEstaConectadoEDesconectarRemoveSoASessaoDoProprioEscritorio() throws Exception {
+        Conta a = novaConta();
+        Conta b = novaConta();
+        String sa = "sessao-" + a.tenantId();
+        String sb = "sessao-" + b.tenantId();
+        configurar(a, "waha", sa, false, null).andExpect(status().isOk());
+        configurar(b, "waha", sb, false, null).andExpect(status().isOk());
+
+        when(waha.sessao(sa)).thenReturn(java.util.Optional.of(new WahaClient.Sessao("WORKING", "5511958684903", sa)));
+        conexao(a, "POST", "/conectar").andExpect(status().isConflict());
+        verify(waha, org.mockito.Mockito.never()).criarSessao(any(), any(), any());
+
+        when(waha.sessao(sb)).thenReturn(java.util.Optional.empty());
+        conexao(b, "POST", "/desconectar").andExpect(status().isOk());
+        verify(waha).removerSessao(sb);
+        verify(waha, org.mockito.Mockito.never()).removerSessao(sa);
+    }
+
+    @Test
+    void conexaoExigeAdminESoValeParaOCanalWaha() throws Exception {
+        Conta a = novaConta();
+        mvc.perform(get("/api/v1/atendimento/config/conexao")).andExpect(status().isUnauthorized());
+
+        String email = "op" + UUID.randomUUID().toString().substring(0, 8) + "@teste.com";
+        Usuario operador = new Usuario(a.tenantId(), "Operador", email, encoder.encode(SENHA), Papel.USER);
+        operador.marcarEmailVerificado();
+        usuarios.save(operador);
+        Conta op = new Conta(a.tenantId(), email, login(email));
+        conexao(op, "GET", "").andExpect(status().isForbidden());
+        conexao(op, "GET", "/qr").andExpect(status().isForbidden());
+        conexao(op, "POST", "/conectar").andExpect(status().isForbidden());
+        conexao(op, "POST", "/desconectar").andExpect(status().isForbidden());
+
+        // Sem canal WAHA salvo (aqui: Meta), nao ha o que conectar.
+        String numeroMeta = String.valueOf(ThreadLocalRandom.current().nextLong(100_000_000_000L, 999_999_999_999L));
+        configurar(a, "meta", numeroMeta, false, null).andExpect(status().isOk());
+        conexao(a, "GET", "").andExpect(jsonPath("$.estado").value("NAO_APLICAVEL"));
+        conexao(a, "POST", "/conectar").andExpect(status().isBadRequest());
+        conexao(a, "GET", "/qr").andExpect(status().isBadRequest());
+        verify(waha, org.mockito.Mockito.never()).criarSessao(any(), any(), any());
+    }
+
+    @Test
+    void wahaForaDoArNaoQuebraATela() throws Exception {
+        Conta a = novaConta();
+        String sessao = "sessao-" + a.tenantId();
+        configurar(a, "waha", sessao, false, null).andExpect(status().isOk());
+        when(waha.sessao(sessao)).thenThrow(new WahaClient.Falha("fora"));
+        conexao(a, "GET", "").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("INDISPONIVEL"));
+        conexao(a, "POST", "/conectar").andExpect(status().isBadGateway());
+        when(waha.qr(sessao)).thenReturn(java.util.Optional.empty());
+        conexao(a, "GET", "/qr").andExpect(status().isConflict());
+    }
 }

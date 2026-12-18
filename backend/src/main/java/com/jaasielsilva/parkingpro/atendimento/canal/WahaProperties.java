@@ -10,7 +10,8 @@ public record WahaProperties(
         @DefaultValue("http://waha:3000") String baseUrl,
         @DefaultValue("") String apiKey,
         @DefaultValue("5") int connectTimeoutSeconds,
-        @DefaultValue("15") int readTimeoutSeconds) {
+        @DefaultValue("15") int readTimeoutSeconds,
+        @DefaultValue("http://backend:8080/api/v1/atendimento/webhook/waha") String webhookUrl) {
 
     public boolean disponivel() {
         return enabled && baseUrl != null && !baseUrl.isBlank();

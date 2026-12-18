@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import {
   AtendimentoConfig,
+  ConexaoWhatsapp,
+  QrWhatsapp,
   DetalheConversa,
   FiltroConversas,
   ListaConversas,
@@ -142,6 +144,18 @@ export class ParkingApi {
   }
   gerarTokenWebhook(): Observable<TokenWebhook> {
     return this.http.post<TokenWebhook>(`${this.base}/atendimento/config/token`, null);
+  }
+  conexaoWhatsapp(): Observable<ConexaoWhatsapp> {
+    return this.http.get<ConexaoWhatsapp>(`${this.base}/atendimento/config/conexao`);
+  }
+  qrWhatsapp(): Observable<QrWhatsapp> {
+    return this.http.get<QrWhatsapp>(`${this.base}/atendimento/config/conexao/qr`);
+  }
+  conectarWhatsapp(): Observable<ConexaoWhatsapp> {
+    return this.http.post<ConexaoWhatsapp>(`${this.base}/atendimento/config/conexao/conectar`, null);
+  }
+  desconectarWhatsapp(): Observable<ConexaoWhatsapp> {
+    return this.http.post<ConexaoWhatsapp>(`${this.base}/atendimento/config/conexao/desconectar`, null);
   }
   conversas(filtro: FiltroConversas, busca: string, pagina = 0): Observable<ListaConversas> {
     let params = new HttpParams().set('filtro', filtro).set('pagina', pagina).set('tamanho', 30);
