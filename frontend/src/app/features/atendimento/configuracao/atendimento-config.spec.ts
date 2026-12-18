@@ -270,4 +270,19 @@ describe('AtendimentoConfigPage', () => {
     expect(el.textContent).toContain('Nenhum número conectado');
     verificar(http);
   });
+
+  it('enquanto consulta a conexao nao diz que esta desconectado', () => {
+    const { http, fixture, el } = montar();
+    http.expectOne('/api/v1/atendimento/config').flush(CONFIG);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Verificando a conexão do WhatsApp');
+    expect(el.textContent).not.toContain('Nenhum número conectado');
+    expect(el.textContent).not.toContain('Conectar número');
+
+    http.expectOne(CONEXAO_URL).flush({ estado: 'CONECTADO', numero: '5511958684903' });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('WhatsApp conectado');
+    expect(el.textContent).not.toContain('Verificando a conexão');
+    verificar(http, { estado: 'CONECTADO', numero: '5511958684903' });
+  });
 });
