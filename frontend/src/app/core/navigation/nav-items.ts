@@ -16,6 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Clientes', icon: 'groups', route: '/clientes' },
   { label: 'Mensalidades', icon: 'calendar_month', route: '/mensalidades' },
   { label: 'Pagamentos', icon: 'credit_card', route: '/pagamentos' },
+  { label: 'Atendimento', icon: 'support_agent', route: '/atendimento' },
   { label: 'Mapa de Vagas', icon: 'location_on', route: '/mapa-vagas' },
   { label: 'Relatórios', icon: 'bar_chart', route: '/relatorios' },
   { label: 'Configurações', icon: 'settings', route: '/seguranca' },

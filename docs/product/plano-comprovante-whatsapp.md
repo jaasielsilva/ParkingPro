@@ -21,7 +21,7 @@ Portar do jus-modular, enxuto e adaptado ao pacote `com.jaasielsilva.parkingpro.
 - Propriedades `app.meta.*` e `app.waha.*` por variável de ambiente, desligadas por padrão.
 - **Testes:** webhook sem token/assinatura inválida → 401 auditado; mensagem duplicada ignorada; token de um tenant não escreve em outro; fluxo do bot; normalização de telefone; isolamento entre dois tenants.
 
-## Fase 1b — Tela de atendimento (Angular)
+## Fase 1b — Tela de atendimento (Angular) — feita
 `features/atendimento`: configuração (canal, número, ativar, gerar token) e lista de pedidos com mudança de status. Rota em `app.routes.ts` e item em `nav-items.ts`.
 
 ## Fase 2 — Mídia no canal
@@ -35,8 +35,9 @@ Portar do jus-modular, enxuto e adaptado ao pacote `com.jaasielsilva.parkingpro.
 - Interface `ExtratorComprovante` e implementação com Claude (visão), saída JSON: valor, data/hora, pagador, E2E, confiança. Chave só por variável de ambiente; limite diário por tenant.
 - Script `013_comprovante.sql`: tabela `comprovante` (mensagem, arquivo, dados extraídos, status) e coluna `pagamento.e2e_id` com índice único por tenant (filtrado para não nulos).
 - `OrigemPagamento.WHATSAPP`. `ComprovanteService`: identifica cliente por telefone, cria `Pagamento` `EM_CONFERENCIA` com motivo; E2E repetido → ignorado como duplicado.
-- Estado `AGUARDANDO_COMPROVANTE` no assistente; resposta ao cliente pela outbox ("recebemos, vamos conferir").
-- **Testes:** extrator simulado (feliz, campo ausente, JSON inválido); telefone desconhecido ou repetido; duplicado por E2E; isolamento entre tenants.
+- Estados `AGUARDANDO_PLACA` e `AGUARDANDO_COMPROVANTE` no assistente; resposta ao cliente pela outbox ("recebemos, vamos conferir"). A placa digitada identifica o cliente (ADR 0006, decisão 4); limite de tentativas por conversa; resposta sem revelar se a placa existe.
+- Dados da conta de destino por empresa (chave Pix, CNPJ/CPF, nome do recebedor) e comparação com o recebedor lido do comprovante; só com os dois conferidos (placa + recebedor) e valor igual ao da mensalidade em aberto o pagamento pode ser baixado (política imediata × após planilha: ver pendência do ADR).
+- **Testes:** extrator simulado (feliz, campo ausente, JSON inválido); placa inexistente, de cliente inativo e tentativas esgotadas; recebedor errado; comprovante em nome de terceiro e número desconhecido aceitos quando placa e recebedor conferem; duplicado por E2E; isolamento entre tenants.
 
 ## Fase 4 — Conferência e casamento com a planilha
 - Tela de conferência mostra a imagem e os dados lidos ao lado; confirmar/rejeitar reaproveita `PagamentoService`.
@@ -52,8 +53,8 @@ Portar do jus-modular, enxuto e adaptado ao pacote `com.jaasielsilva.parkingpro.
 ## Riscos
 | Risco | Mitigação |
 |---|---|
-| Comprovante falso | Nunca baixar só pela imagem; cruzar com a planilha |
-| Cliente sem telefone / telefone repetido | Cair em conferência com motivo claro |
+| Comprovante falso ou editado | E2E único; confirmar no extrato/planilha (decisão aberta no ADR 0006) |
+| Placa errada, de cliente inativo ou chute de placas | Conferência com motivo; limite de tentativas; resposta que não revela se a placa existe |
 | Banimento do número (WAHA) | Meta Cloud API em produção |
 | Dado financeiro em API externa | Interface trocável, política de privacidade, só o necessário no envio |
 | Custo da visão | Limite diário por tenant, só imagens/PDF válidos |

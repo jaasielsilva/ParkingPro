@@ -27,6 +27,15 @@ export function formatarDocumento(doc: string | null | undefined): string {
   return doc ?? '';
 }
 
+/** 5511988887777 -> (11) 98888-7777 (tira o DDI 55). Outros formatos voltam so com os digitos. */
+export function formatarTelefone(tel: string | null | undefined): string {
+  let d = (tel ?? '').replace(/\D/g, '');
+  if (d.startsWith('55') && d.length >= 12) d = d.slice(2);
+  if (d.length === 11) return d.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+  if (d.length === 10) return d.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+  return d;
+}
+
 /** Gera CSV (separador ";", UTF-8 com BOM para o Excel). Neutraliza celulas que o Excel interpretaria como formula. */
 export function toCsv(linhas: (string | number | null | undefined)[][]): string {
   const cel = (v: string | number | null | undefined): string => {

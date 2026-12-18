@@ -88,13 +88,14 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 ### 4.4 Auditoria
 Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): cadastro, login (sucesso/falha/MFA pendente), logout, logout de todos, reuso de refresh token, e-mail verificado, pedido/conclusão de redefinição de senha, troca de senha, MFA habilitado/desabilitado/falha, uso de código de recuperação. Cada evento guarda tipo, resultado, usuário, tenant, IP, `correlationId` e detalhe (**sem senhas/tokens/segredos**). Consulta: `GET /api/v1/admin/auditoria` (ADMIN, só do próprio tenant).
 
-### 4.4b Atendimento por WhatsApp (fase 1, só backend)
+### 4.4b Atendimento por WhatsApp (fases 1 e 1b)
 - Bot **receptivo** e de fluxo simples (ADR 0006, plano em `docs/product/plano-comprovante-whatsapp.md`): menu com uma opção, "falar com a equipe", que pede o motivo em uma frase e abre um pedido para a equipe. Só responde a quem escreveu primeiro; sessão expira em 30 min; `menu` reinicia.
 - Canais intercambiáveis: `meta` (Cloud API oficial, assinatura HMAC + `phone_number_id` único entre tenants) e `waha` (não oficial, só piloto; token por tenant guardado como SHA-256). Ambos **desligados por padrão** (`META_*`, `WAHA_*`).
 - Cliente reconhecido pelo telefone do remetente (só se houver exatamente um cliente ativo com o número); o bot nunca devolve dado do cadastro, só o primeiro nome.
 - Respostas saem por outbox (`atendimento_envio`), com novas tentativas (5 s a 30 min) e ordem por contato. Idempotência por id da mensagem; uma mensagem por contato por vez (`sp_getapplock`).
 - Modo de teste (`numeros_teste`): o bot só atende os números listados.
-- **Ainda não há:** tela Angular (fase 1b), mídia/comprovante (fases 2 a 4), rate limit no webhook, limpeza/retenção de mensagens e da outbox.
+- Tela `/atendimento` (Angular): lista de pedidos com filtro por situação, paginação, assumir/resolver/reabrir e link para abrir o contato no WhatsApp (toda a equipe); configuração do canal, modo de teste e geração do token do webhook (só `ADMIN`; o backend é quem autoriza).
+- **Ainda não há:** mídia/comprovante (fases 2 a 4; regra de placa + conta de destino no ADR 0006), rate limit no webhook, limpeza/retenção de mensagens e da outbox. Tela verificada só por testes automatizados, não no navegador.
 
 ### 4.5 Frontend
 - Telas públicas: login (com etapa de MFA), cadastro, esqueci a senha, redefinir senha, confirmar e-mail.

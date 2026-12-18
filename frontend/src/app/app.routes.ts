@@ -69,6 +69,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pagamentos/pagamentos').then((m) => m.Pagamentos),
       },
       {
+        path: 'atendimento',
+        title: 'Atendimento',
+        loadComponent: () => import('./features/atendimento/atendimento').then((m) => m.Atendimento),
+      },
+      {
         path: 'mapa-vagas',
         title: 'Mapa de Vagas',
         loadComponent: () => import('./features/mapa-vagas/mapa-vagas').then((m) => m.MapaVagas),

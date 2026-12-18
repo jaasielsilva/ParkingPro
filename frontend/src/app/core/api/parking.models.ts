@@ -99,3 +99,44 @@ export interface Dashboard {
   recebimentoDiario: { dia: string; recebido: number; pendente: number }[];
   porEmpresa: { empresaId: number; nome: string; recebido: number; percentual: number }[];
 }
+
+
+export type StatusPedido = 'NOVO' | 'EM_ATENDIMENTO' | 'RESOLVIDO';
+
+/** Pedido "falar com a equipe" aberto pelo assistente do WhatsApp. */
+export interface Pedido {
+  id: number;
+  nome: string;
+  telefone: string;
+  motivo: string;
+  status: StatusPedido;
+  observacao: string | null;
+  clienteId: number | null;
+  criadoEm: string;
+}
+
+export interface PedidosPagina {
+  itens: Pedido[];
+  total: number;
+  pagina: number;
+  paginas: number;
+}
+
+export interface AtendimentoConfig {
+  ativo: boolean;
+  canal: string;
+  instancia: string;
+  numerosTeste: string | null;
+  tokenConfigurado: boolean;
+  /** O canal escolhido esta ligado (variaveis de ambiente) neste servidor. */
+  canalDisponivel: boolean;
+  webhookPath: string | null;
+  canaisInstalados: string[];
+}
+
+/** O token so aparece nesta resposta; no servidor fica apenas o hash. */
+export interface TokenWebhook {
+  token: string;
+  cabecalho: string;
+  webhookPath: string;
+}

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import {
+  AtendimentoConfig,
   Cliente,
   Conciliacao,
   Dashboard,
@@ -10,13 +11,22 @@ import {
   MapaVagas,
   Mensalidade,
   Pagamento,
+  PedidosPagina,
   ResumoVagas,
   StatusPagamento,
+  StatusPedido,
   StatusVaga,
+  TokenWebhook,
   Vaga,
 } from './parking.models';
 
 export type EmpresaInput = { nome: string; cnpj: string; ativa: boolean };
+export type AtendimentoConfigInput = {
+  canal: string;
+  instancia: string;
+  ativo: boolean;
+  numerosTeste: string;
+};
 export type ClienteInput = {
   empresaId: number;
   nome: string;
@@ -90,6 +100,24 @@ export class ParkingApi {
   }
   rejeitarPagamento(id: number, motivo: string): Observable<Pagamento> {
     return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/rejeitar`, { motivo });
+  }
+
+  atendimentoConfig(): Observable<AtendimentoConfig> {
+    return this.http.get<AtendimentoConfig>(`${this.base}/atendimento/config`);
+  }
+  salvarAtendimentoConfig(v: AtendimentoConfigInput): Observable<AtendimentoConfig> {
+    return this.http.put<AtendimentoConfig>(`${this.base}/atendimento/config`, v);
+  }
+  gerarTokenWebhook(): Observable<TokenWebhook> {
+    return this.http.post<TokenWebhook>(`${this.base}/atendimento/config/token`, null);
+  }
+  pedidos(status: StatusPedido | '', pagina: number): Observable<PedidosPagina> {
+    let params = new HttpParams().set('pagina', pagina).set('tamanho', 20);
+    if (status) params = params.set('status', status);
+    return this.http.get<PedidosPagina>(`${this.base}/atendimento/pedidos`, { params });
+  }
+  atualizarPedido(id: number, status: StatusPedido, observacao: string | null): Observable<unknown> {
+    return this.http.patch(`${this.base}/atendimento/pedidos/${id}`, { status, observacao });
   }
 
   vagas(empresaId?: number): Observable<MapaVagas> {

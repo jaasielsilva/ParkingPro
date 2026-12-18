@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { formatarDocumento, mensagemDeErro, mesAtual, toCsv } from './format';
+import { formatarDocumento, formatarTelefone, mensagemDeErro, mesAtual, toCsv } from './format';
 
 describe('format', () => {
   it('mesAtual devolve yyyy-MM', () => {
@@ -11,6 +11,13 @@ describe('format', () => {
     expect(formatarDocumento('12345678000199')).toBe('12.345.678/0001-99');
     expect(formatarDocumento('abc')).toBe('abc');
     expect(formatarDocumento(null)).toBe('');
+  });
+
+  it('formata telefone com e sem DDI e preserva o que nao reconhece', () => {
+    expect(formatarTelefone('5511988887777')).toBe('(11) 98888-7777');
+    expect(formatarTelefone('1188887777')).toBe('(11) 8888-7777');
+    expect(formatarTelefone('123')).toBe('123');
+    expect(formatarTelefone(null)).toBe('');
   });
 
   it('toCsv escapa separador/aspas e neutraliza formulas', () => {

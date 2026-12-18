@@ -1,0 +1,222 @@
+<app-page-header
+  title="Atendimento"
+  subtitle="Pedidos abertos pelo assistente do WhatsApp e configuração do canal"
+/>
+
+@if (erro()) {
+  <p class="form-error" role="alert">{{ erro() }}</p>
+}
+
+<section class="pp-card" style="margin-bottom: 14px">
+  <h2 class="pp-card__title">
+    <span><mat-icon>support_agent</mat-icon>Pedidos para a equipe</span>
+  </h2>
+  <div class="pp-toolbar">
+    <label>
+      Situação
+      <select
+        class="pp-input"
+        aria-label="Filtrar por situação"
+        [value]="filtro()"
+        (change)="filtrar($any($event.target).value)"
+      >
+        <option value="">Todas</option>
+        <option value="NOVO">Novos</option>
+        <option value="EM_ATENDIMENTO">Em atendimento</option>
+        <option value="RESOLVIDO">Resolvidos</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="pp-table-wrap">
+    <table class="pp-table">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Contato</th>
+          <th>Motivo</th>
+          <th>Situação</th>
+          <th>Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of pagina()?.itens ?? []; track p.id) {
+          <tr>
+            <td>{{ p.criadoEm | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td>
+              {{ p.nome }}<br />
+              <a
+                class="hint"
+                [href]="linkWhatsapp(p)"
+                target="_blank"
+                rel="noopener noreferrer"
+                [attr.aria-label]="'Abrir WhatsApp de ' + p.nome"
+                >{{ formatarTelefone(p.telefone) }}</a
+              >
+            </td>
+            <td>
+              {{ p.motivo }}
+              @if (p.observacao) {
+                <br /><span class="hint">Obs.: {{ p.observacao }}</span>
+              }
+            </td>
+            <td>
+              <span class="pp-badge" [class]="'pp-badge ' + classe(p)">{{ rotulo(p) }}</span>
+            </td>
+            <td>
+              <div class="pp-toolbar" style="margin: 0">
+                @if (p.status === 'NOVO') {
+                  <button
+                    class="pp-btn pp-btn--small"
+                    type="button"
+                    (click)="mudar(p, 'EM_ATENDIMENTO')"
+                  >
+                    Assumir
+                  </button>
+                }
+                @if (p.status !== 'RESOLVIDO') {
+                  <button
+                    class="pp-btn pp-btn--ghost pp-btn--small"
+                    type="button"
+                    (click)="mudar(p, 'RESOLVIDO')"
+                  >
+                    Resolver
+                  </button>
+                } @else {
+                  <button
+                    class="pp-btn pp-btn--ghost pp-btn--small"
+                    type="button"
+                    (click)="mudar(p, 'NOVO')"
+                  >
+                    Reabrir
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="pp-empty">Nenhum pedido encontrado.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (pagina(); as pg) {
+    @if (pg.paginas > 1) {
+      <div class="pp-toolbar" style="margin-top: 10px">
+        <button
+          class="pp-btn pp-btn--ghost pp-btn--small"
+          type="button"
+          [disabled]="pg.pagina === 0"
+          (click)="irPara(pg.pagina - 1)"
+        >
+          Anterior
+        </button>
+        <span class="hint">Página {{ pg.pagina + 1 }} de {{ pg.paginas }} · {{ pg.total }} pedidos</span>
+        <button
+          class="pp-btn pp-btn--ghost pp-btn--small"
+          type="button"
+          [disabled]="pg.pagina + 1 >= pg.paginas"
+          (click)="irPara(pg.pagina + 1)"
+        >
+          Próxima
+        </button>
+      </div>
+    }
+  }
+</section>
+
+@if (isAdmin()) {
+  <section class="pp-card">
+    <h2 class="pp-card__title">
+      <span><mat-icon>settings</mat-icon>Canal do WhatsApp</span>
+    </h2>
+
+    @if (erroConfig()) {
+      <p class="form-error" role="alert">{{ erroConfig() }}</p>
+    }
+
+    @if (config(); as c) {
+      @if (!c.canalDisponivel) {
+        <p class="hint" role="status">
+          O canal <strong>{{ c.canal }}</strong> não está ligado neste servidor (variáveis
+          <code>META_*</code> ou <code>WAHA_*</code>). Enquanto isso o assistente não consegue
+          responder.
+        </p>
+      }
+    }
+
+    <form class="pp-form" [formGroup]="formConfig" (ngSubmit)="salvarConfig()">
+      <label>
+        Canal
+        <select class="pp-input" formControlName="canal">
+          @for (id of config()?.canaisInstalados ?? ['waha', 'meta']; track id) {
+            <option [value]="id">
+              {{ id === 'meta' ? 'Meta Cloud API (oficial)' : 'WAHA (apenas piloto)' }}
+            </option>
+          }
+        </select>
+      </label>
+      <label>
+        Número / sessão
+        <input class="pp-input" formControlName="instancia" maxlength="60" />
+        <span class="hint">{{ dicaInstancia() }}</span>
+      </label>
+      <label>
+        Assistente
+        <select class="pp-input" formControlName="ativo">
+          <option [ngValue]="false">Desligado</option>
+          <option [ngValue]="true">Ligado</option>
+        </select>
+      </label>
+      <label>
+        Modo de teste (opcional)
+        <input
+          class="pp-input"
+          formControlName="numerosTeste"
+          maxlength="500"
+          placeholder="(11) 98888-7777, (11) 97777-6666"
+        />
+        <span class="hint"
+          >Com números aqui, o assistente atende somente eles. Deixe vazio para atender todos.</span
+        >
+      </label>
+      <div class="pp-form__actions">
+        <button class="pp-btn" type="submit">Salvar</button>
+      </div>
+      @if (salvo()) {
+        <p class="form-success" role="status">Configuração salva.</p>
+      }
+    </form>
+
+    <h3 style="margin-top: 18px">Webhook</h3>
+    @if (enderecoWebhook()) {
+      <p class="hint">
+        Endereço que o provedor deve chamar (use o endereço público com HTTPS):
+        <code>{{ enderecoWebhook() }}</code>
+      </p>
+    }
+    @if (usaToken()) {
+      <p class="hint">
+        O WAHA envia o token no cabeçalho <code>X-Webhook-Token</code>.
+        {{ config()?.tokenConfigurado ? 'Já existe um token.' : 'Ainda não há token.' }}
+      </p>
+      <button class="pp-btn pp-btn--ghost" type="button" (click)="gerarToken()">
+        <mat-icon>key</mat-icon>{{ config()?.tokenConfigurado ? 'Gerar novo token' : 'Gerar token' }}
+      </button>
+      @if (token(); as t) {
+        <div class="form-success" role="status" style="margin-top: 12px">
+          Copie agora, ele não será mostrado de novo:<br />
+          <code>{{ t.cabecalho }}: {{ t.token }}</code>
+        </div>
+      }
+    } @else {
+      <p class="hint">
+        A Meta não usa token: o webhook é validado pela assinatura do app e identificado pelo número.
+        O segredo do app e o texto de verificação ficam nas variáveis do servidor.
+      </p>
+    }
+  </section>
+}
