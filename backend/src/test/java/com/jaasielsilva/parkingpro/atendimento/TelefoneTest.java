@@ -28,6 +28,15 @@ class TelefoneTest {
     }
 
     @Test
+    void celularTiraODdiERecusaFixoOuIncompleto() {
+        assertThat(Telefone.celular("(11) 98888-7777")).isEqualTo("11988887777");
+        assertThat(Telefone.celular("+55 11 98888-7777")).isEqualTo("11988887777");
+        assertThat(Telefone.celular("(11) 3888-7777")).isNull();
+        assertThat(Telefone.celular("98888-7777")).isNull();
+        assertThat(Telefone.celular(null)).isNull();
+    }
+
+    @Test
     void digitosIgnoraFormatacao() {
         assertThat(Telefone.digitos("(11) 98888-7777")).isEqualTo("11988887777");
         assertThat(Telefone.digitos("abc")).isNull();

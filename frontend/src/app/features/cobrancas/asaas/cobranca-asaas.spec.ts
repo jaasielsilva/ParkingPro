@@ -93,4 +93,28 @@ describe('CobrancaAsaasCartao', () => {
     expect(codigo.value).toBe('');
     expect(motivo.value).toBe(' pago em dobro ');
   });
+
+  it('no boleto, avisa sobre o contato exigido, conforme o ambiente', () => {
+    const abrir = (ambiente: string, forma: string) => {
+      TestBed.resetTestingModule();
+      const { el, fixture, botao } = montar('ADMIN', {
+        podeEmitir: false, ambiente, cobranca: cobranca({ status: 'RECEBIDA', valorPago: 150, forma }),
+      });
+      botao('Estornar')!.click();
+      fixture.detectChanges();
+      return el.querySelector('.estorno')!.textContent;
+    };
+    expect(abrir('SANDBOX', 'BOLETO')).toContain('abra o cliente de teste no painel do Asaas');
+    expect(abrir('PRODUCAO', 'BOLETO')).toContain('vamos enviar o celular e o e-mail');
+    expect(abrir('PRODUCAO', 'PIX')).not.toContain('celular');
+  });
+
+  it('mostra o link do estorno em texto e com botao para abrir', () => {
+    const link = 'https://sandbox.asaas.com/estorno/1';
+    const { el } = montar('ADMIN', {
+      podeEmitir: false, ambiente: 'SANDBOX', cobranca: cobranca({ status: 'ESTORNANDO', forma: 'BOLETO', linkEstorno: link }),
+    });
+    expect(el.querySelector<HTMLInputElement>('#link-estorno')!.value).toBe(link);
+    expect(el.querySelector(`.link-estorno a[href="${link}"]`)).not.toBeNull();
+  });
 });

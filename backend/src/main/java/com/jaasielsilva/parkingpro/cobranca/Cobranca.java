@@ -178,10 +178,14 @@ public class Cobranca extends TenantScopedEntity {
         this.sincronizadaEm = Instant.now();
     }
 
-    void estornar(String motivo, Instant esperarAte) {
+    void exigirEstornavel() {
         if (status != StatusCobranca.RECEBIDA && status != StatusCobranca.A_LIBERAR) {
             throw BusinessException.conflict("Só dá para estornar uma cobrança paga pelo Asaas");
         }
+    }
+
+    void estornar(String motivo, Instant esperarAte) {
+        exigirEstornavel();
         this.status = StatusCobranca.ESTORNANDO;
         this.estornoMotivo = motivo;
         this.linkEstorno = null;
