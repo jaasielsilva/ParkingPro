@@ -35,6 +35,10 @@ public final class CatalogoEventos {
         por(Modulo.ACESSO, TipoEvento.ACESSO_NEGADO, "Acesso negado");
         por(Modulo.EQUIPE, TipoEvento.EQUIPE_CONVITE, "Convite enviado");
         por(Modulo.EQUIPE, TipoEvento.EQUIPE_ALTERADA, "Acesso de uma pessoa alterado");
+        por(Modulo.EQUIPE, TipoEvento.REVISAO_ACESSO_ABERTA, "Revisão de acessos aberta");
+        por(Modulo.EQUIPE, TipoEvento.REVISAO_ACESSO_DECISAO, "Decisão na revisão de acessos");
+        por(Modulo.EQUIPE, TipoEvento.REVISAO_ACESSO_CONCLUIDA, "Revisão de acessos concluída");
+        por(Modulo.EQUIPE, TipoEvento.REVISAO_ACESSO_EXPORTADA, "Evidência da revisão exportada");
         por(Modulo.CLIENTES, TipoEvento.CLIENTE_CADASTRADO, "Cliente cadastrado");
         por(Modulo.CLIENTES, TipoEvento.CLIENTE_ALTERADO, "Cliente alterado");
         por(Modulo.CLIENTES, TipoEvento.CLIENTE_DADOS_CONSULTADOS, "Ficha completa consultada");

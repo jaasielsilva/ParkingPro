@@ -29,3 +29,7 @@ DENY DELETE ON OBJECT::dbo.cliente TO [$(APP_DB_USER)];
 DENY DELETE ON OBJECT::dbo.empresa TO [$(APP_DB_USER)];
 DENY DELETE ON OBJECT::dbo.vaga TO [$(APP_DB_USER)];
 DENY DELETE ON OBJECT::dbo.usuario TO [$(APP_DB_USER)];
+
+-- Revisao de acesso e evidencia: nenhum codigo apaga (UPDATE continua, para decidir e concluir).
+DENY DELETE ON OBJECT::dbo.revisao_acesso TO [$(APP_DB_USER)];
+DENY DELETE ON OBJECT::dbo.revisao_acesso_item TO [$(APP_DB_USER)];

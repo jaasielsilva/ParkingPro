@@ -123,6 +123,18 @@ export const routes: Routes = [
         loadComponent: () => import('./features/configuracoes/equipe/equipe').then((m) => m.Equipe),
       },
       {
+        path: 'configuracoes/acessos',
+        title: 'Perfis e acessos',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/acessos/acessos').then((m) => m.Acessos),
+      },
+      {
+        path: 'configuracoes/revisao-acessos',
+        title: 'Revisão de acessos',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/revisao-acessos/revisao-acessos').then((m) => m.RevisaoAcessos),
+      },
+      {
         path: 'configuracoes/auditoria',
         title: 'Auditoria',
         canActivate: admin,

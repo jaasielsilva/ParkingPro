@@ -57,6 +57,9 @@ class AuditoriaIntegrationTest extends ApiIntegrationTestBase {
         AUDITADOS.put("POST " + v + "/admin/equipe", EQUIPE_CONVITE);
         AUDITADOS.put("POST " + v + "/admin/equipe/{id}/convite", EQUIPE_CONVITE);
         AUDITADOS.put("PUT " + v + "/admin/equipe/{id}", EQUIPE_ALTERADA);
+        AUDITADOS.put("POST " + v + "/admin/revisoes-acesso", REVISAO_ACESSO_ABERTA);
+        AUDITADOS.put("PUT " + v + "/admin/revisoes-acesso/{id}/itens/{itemId}", REVISAO_ACESSO_DECISAO);
+        AUDITADOS.put("POST " + v + "/admin/revisoes-acesso/{id}/concluir", REVISAO_ACESSO_CONCLUIDA);
         AUDITADOS.put("POST " + v + "/admin/demo", DADOS_DEMONSTRACAO_CRIADOS);
         AUDITADOS.put("POST " + v + "/clientes", CLIENTE_CADASTRADO);
         AUDITADOS.put("PUT " + v + "/clientes/{id}", CLIENTE_ALTERADO);

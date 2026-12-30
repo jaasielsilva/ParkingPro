@@ -1,0 +1,245 @@
+<app-page-header title="Revisão de acessos" subtitle="Confirme quem ainda precisa entrar na conta">
+  @if (situacao() && !situacao()?.abertaId) {
+    <button type="button" class="pp-btn" [disabled]="ocupado()" (click)="abrir()">
+      <mat-icon>fact_check</mat-icon>Abrir revisão
+    </button>
+  }
+</app-page-header>
+<a class="pp-link pp-voltar" routerLink="/configuracoes">‹ Voltar às configurações</a>
+
+<app-feedback [mensagem]="erro()" />
+
+@if (situacao(); as s) {
+  <section class="pp-card pp-mb" aria-label="Situação">
+    <dl class="pp-fatos">
+      <dt>Situação</dt>
+      <dd>
+        @if (s.abertaId) {
+          <span class="pp-badge">Revisão em andamento</span>
+        } @else if (s.vencida) {
+          <span class="pp-badge pp-badge--warn">Hora de revisar</span>
+        } @else {
+          <span class="pp-badge pp-badge--ok">Em dia</span>
+        }
+      </dd>
+      <dt>Última revisão</dt>
+      <dd>{{ s.ultimaConclusaoEm ? (s.ultimaConclusaoEm | date: 'dd/MM/yyyy') : 'Nenhuma ainda' }}</dd>
+      <dt>Próxima até</dt>
+      <dd>{{ s.proximaEm | date: 'dd/MM/yyyy' }}</dd>
+    </dl>
+  </section>
+}
+
+@if (detalhe(); as d) {
+  <section class="pp-card pp-mb">
+    <h2 class="pp-card__title">
+      <span>{{ aberta() ? 'Revisão aberta' : 'Revisão concluída' }} em {{ (aberta() ? d.revisao.abertaEm : d.revisao.concluidaEm) | date: 'dd/MM/yyyy' }}</span>
+      @if (!aberta()) {
+        <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" (click)="fechar()">Fechar</button>
+      }
+    </h2>
+    <p class="hint">
+      Aberta por {{ d.revisao.abertaPor }}.
+      @if (aberta()) {
+        Mudar o papel ou remover o acesso vale na hora e a pessoa precisa entrar de novo.
+      } @else {
+        Concluída por {{ d.revisao.concluidaPor }}. Não pode mais ser alterada.
+      }
+    </p>
+    <div class="pp-table-wrap pp-table-wrap--cards">
+      <table class="pp-table">
+        <thead>
+          <tr>
+            <th scope="col">Pessoa</th>
+            <th scope="col">Papel</th>
+            <th scope="col">Último acesso</th>
+            <th scope="col">Duas etapas</th>
+            <th scope="col">Decisão</th>
+            @if (aberta()) {
+              <th scope="col"><span class="so-leitor">Ações</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of d.itens; track i.id) {
+            <tr>
+              <td data-label="Pessoa">
+                <div>
+                  {{ i.nome }}{{ i.proprio ? ' (você)' : '' }}<br /><span class="hint">{{ i.email }}</span>
+                </div>
+              </td>
+              <td data-label="Papel">
+                <div>
+                  {{ rotulo[i.papel] }}
+                  @if (!i.ativo) {
+                    <span class="pp-badge pp-badge--muted">Desativado</span>
+                  } @else if (i.convitePendente) {
+                    <span class="pp-badge pp-badge--warn">Convite pendente</span>
+                  }
+                </div>
+              </td>
+              <td data-label="Último acesso">
+                {{ i.ultimoAcesso ? (i.ultimoAcesso | date: 'dd/MM/yyyy HH:mm') : 'Nunca entrou' }}
+              </td>
+              <td data-label="Duas etapas">{{ i.mfaAtivo ? 'Ativa' : 'Desativada' }}</td>
+              <td data-label="Decisão">
+                <div>
+                  <span
+                    class="pp-badge"
+                    [class.pp-badge--ok]="i.decisao === 'MANTER'"
+                    [class.pp-badge--warn]="!i.decisao"
+                    [class.pp-badge--bad]="i.decisao === 'REMOVER_ACESSO'"
+                    >{{ resultado(i) }}</span
+                  >
+                  @if (i.semSegundoRevisor) {
+                    <span class="pp-badge pp-badge--warn">Sem segundo revisor</span>
+                  }
+                  @if (i.decididoPor) {
+                    <span class="hint linha">{{ i.decididoPor }}, {{ i.decididoEm | date: 'dd/MM/yyyy HH:mm' }}</span>
+                  }
+                  @if (i.justificativa) {
+                    <span class="hint linha">{{ i.justificativa }}</span>
+                  }
+                </div>
+              </td>
+              @if (aberta()) {
+                <td class="num">
+                  @if (i.exigeOutroAdministrador) {
+                    @if (!i.decisao) {
+                      <span class="hint">Outro administrador decide</span>
+                    }
+                  } @else if (!i.decisao || i.decisao === 'MANTER') {
+                    <div class="acoes">
+                      @if (!i.decisao) {
+                        <button type="button" class="pp-btn pp-btn--small" [disabled]="ocupado()" [attr.aria-label]="'Manter ' + i.nome" (click)="manter(i)">
+                          Manter
+                        </button>
+                      }
+                      @if (!i.proprio) {
+                        <button
+                          type="button"
+                          class="pp-btn pp-btn--ghost pp-btn--small"
+                          [disabled]="ocupado()"
+                          [attr.aria-label]="'Mudar o papel de ' + i.nome"
+                          (click)="iniciarMudanca(i, 'ALTERAR_PAPEL')"
+                        >
+                          Mudar papel
+                        </button>
+                        @if (i.ativo) {
+                          <button
+                            type="button"
+                            class="pp-btn pp-btn--perigo pp-btn--small"
+                            [disabled]="ocupado()"
+                            [attr.aria-label]="'Remover o acesso de ' + i.nome"
+                            (click)="iniciarMudanca(i, 'REMOVER_ACESSO')"
+                          >
+                            Remover
+                          </button>
+                        }
+                      }
+                    </div>
+                  }
+                </td>
+              }
+            </tr>
+            @if (mudando(); as m) {
+              @if (m.id === i.id) {
+                <tr>
+                  <td colspan="6">
+                    <form class="pp-form mudanca" [formGroup]="form" (ngSubmit)="confirmarMudanca(i, m.decisao)">
+                      @if (m.decisao === 'ALTERAR_PAPEL') {
+                        <label
+                          >Novo papel de {{ i.nome }}
+                          <select class="pp-input" formControlName="novoPapel">
+                            <option value="">Escolha</option>
+                            @for (p of papeis; track p) {
+                              @if (p !== i.papel) {
+                                <option [value]="p">{{ rotulo[p] }}</option>
+                              }
+                            }
+                          </select>
+                        </label>
+                      }
+                      <label
+                        >{{ m.decisao === 'ALTERAR_PAPEL' ? 'Por que mudar?' : 'Por que remover o acesso de ' + i.nome + '?' }}
+                        <input class="pp-input" formControlName="justificativa" maxlength="300" autocomplete="off" />
+                      </label>
+                      <div class="pp-form__actions">
+                        <button type="submit" class="pp-btn" [disabled]="ocupado()">
+                          {{ m.decisao === 'ALTERAR_PAPEL' ? 'Mudar papel' : 'Remover acesso' }}
+                        </button>
+                        <button type="button" class="pp-btn pp-btn--ghost" (click)="mudando.set(null)">Cancelar</button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+              }
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (aberta()) {
+      <div class="pp-acoes concluir">
+        <button type="button" class="pp-btn" [disabled]="ocupado() || d.revisao.pendentes > 0" (click)="concluir()">
+          <mat-icon>task_alt</mat-icon>Concluir revisão
+        </button>
+        @if (d.revisao.pendentes) {
+          <span class="hint">{{
+            d.revisao.pendentes === 1 ? 'Falta decidir sobre 1 pessoa.' : 'Falta decidir sobre ' + d.revisao.pendentes + ' pessoas.'
+          }}</span>
+        }
+      </div>
+    }
+  </section>
+}
+
+<div class="pp-card pp-lista" [attr.aria-busy]="carregando()">
+  <h2 class="pp-card__title">Histórico</h2>
+  <div class="pp-table-wrap pp-table-wrap--cards">
+    <table class="pp-table">
+      <thead>
+        <tr>
+          <th scope="col">Concluída em</th>
+          <th scope="col">Por</th>
+          <th scope="col" class="num">Pessoas</th>
+          <th scope="col" class="num">Papéis alterados</th>
+          <th scope="col" class="num">Acessos removidos</th>
+          <th scope="col">Observação</th>
+          <th scope="col"><span class="so-leitor">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of historico(); track r.id) {
+          <tr>
+            <td data-label="Concluída em">{{ r.concluidaEm | date: 'dd/MM/yyyy' }}</td>
+            <td data-label="Por">{{ r.concluidaPor }}</td>
+            <td data-label="Pessoas" class="num">{{ r.pessoas }}</td>
+            <td data-label="Papéis alterados" class="num">{{ r.papeisAlterados }}</td>
+            <td data-label="Acessos removidos" class="num">{{ r.acessosRemovidos }}</td>
+            <td data-label="Observação">{{ r.semSegundoRevisor ? 'Sem segundo revisor' : '—' }}</td>
+            <td class="num">
+              <div class="acoes">
+                <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" [disabled]="ocupado()" (click)="ver(r.id)">Ver</button>
+                <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" [disabled]="ocupado()" (click)="exportar(r.id)">
+                  Exportar CSV
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="pp-empty">{{ carregando() ? 'Carregando…' : 'Nenhuma revisão concluída.' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pagina()"
+    [pageSize]="tamanho()"
+    (page)="mudarPagina($event)"
+    aria-label="Paginação do histórico de revisões"
+  />
+</div>
