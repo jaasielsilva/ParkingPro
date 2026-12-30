@@ -17,6 +17,7 @@
         }
       </select>
     </label>
+    <a class="pp-link" routerLink="/configuracoes/acessos">Ver o que cada papel pode fazer</a>
     <div class="pp-form__actions">
       <button type="submit" class="pp-btn" [disabled]="ocupado()">Enviar convite</button>
       <button type="button" class="pp-btn pp-btn--ghost" (click)="convidando.set(false)">Cancelar</button>
@@ -91,7 +92,7 @@
 </div>
 
 <section class="pp-card">
-  <h2 class="pp-card__title">O que cada papel pode fazer</h2>
+  <h2 class="pp-card__title">O que cada papel pode fazer <a routerLink="/configuracoes/acessos">Ver a matriz completa</a></h2>
   <dl class="pp-fatos">
     @for (o of papeis; track o.id) {
       <dt>{{ o.rotulo }}</dt>
