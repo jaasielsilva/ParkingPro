@@ -83,6 +83,16 @@ jobs:
         run: |
           docker build -t app-backend ./backend
           docker build -t app-frontend ./frontend
+      - name: Nonce da CSP na pagina
+        # Marcador que sobra na pagina faz o navegador bloquear os estilos, e nenhum teste de unidade percebe.
+        run: |
+          docker run -d --name web --add-host backend:127.0.0.1 -p 8088:80 app-frontend
+          curl -s --retry 10 --retry-all-errors --retry-delay 1 -D cabecalho.txt -o pagina.html http://localhost:8088/inicio
+          docker rm -f web
+          nonce=$(grep -i '^content-security-policy' cabecalho.txt | grep -oE "nonce-[0-9a-f]+" | cut -d- -f2)
+          test -n "$nonce"
+          grep -qi "ngcspnonce=\"$nonce\"" pagina.html
+          ! grep -q CSP_NONCE pagina.html
       - name: Vulnerabilidades nas imagens (Trivy)
         run: |
           for img in app-backend app-frontend; do
