@@ -39,12 +39,7 @@ export type AtendimentoConfigInput = {
   ativo: boolean;
   numerosTeste: string;
 };
-export type FiltroCobrancas = {
-  mes: string;
-  situacao: SituacaoMensalidade;
-  empresaId?: number;
-  busca?: string;
-};
+export type FiltroCobrancas = { mes: string; situacao: SituacaoMensalidade; empresaId?: number; busca?: string };
 export type ClienteInput = {
   empresaId: number;
   nome: string;
@@ -79,12 +74,7 @@ export class ParkingApi {
     return this.http.put<Empresa>(`${this.base}/empresas/${id}`, v);
   }
 
-  clientes(
-    busca: string,
-    page: number,
-    size: number,
-    empresaId?: number,
-  ): Observable<Page<ClienteResumo>> {
+  clientes(busca: string, page: number, size: number, empresaId?: number): Observable<Page<ClienteResumo>> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (busca.trim()) params = params.set('busca', busca.trim());
     if (empresaId) params = params.set('empresaId', empresaId);
@@ -108,11 +98,7 @@ export class ParkingApi {
 
   /** `mes` no formato yyyy-MM, ou "todos". */
   mensalidades(f: FiltroCobrancas, page: number, size: number): Observable<Page<Mensalidade>> {
-    let params = new HttpParams()
-      .set('mes', f.mes)
-      .set('situacao', f.situacao)
-      .set('page', page)
-      .set('size', size);
+    let params = new HttpParams().set('mes', f.mes).set('situacao', f.situacao).set('page', page).set('size', size);
     if (f.empresaId) params = params.set('empresaId', f.empresaId);
     if (f.busca?.trim()) params = params.set('busca', f.busca.trim());
     return this.http.get<Page<Mensalidade>>(`${this.base}/mensalidades`, { params });
@@ -130,23 +116,15 @@ export class ParkingApi {
     return this.http.get<Mensalidade[]>(`${this.base}/mensalidades/cliente/${clienteId}`);
   }
   resumoMensalidades(mes: string): Observable<ResumoCobrancas> {
-    return this.http.get<ResumoCobrancas>(`${this.base}/mensalidades/resumo`, {
-      params: new HttpParams().set('mes', mes),
-    });
+    return this.http.get<ResumoCobrancas>(`${this.base}/mensalidades/resumo`, { params: new HttpParams().set('mes', mes) });
   }
   previaEmissao(mes: string): Observable<PreviaEmissao> {
-    return this.http.get<PreviaEmissao>(`${this.base}/mensalidades/previa`, {
-      params: new HttpParams().set('mes', mes),
-    });
+    return this.http.get<PreviaEmissao>(`${this.base}/mensalidades/previa`, { params: new HttpParams().set('mes', mes) });
   }
   gerarMensalidades(mes: string): Observable<{ geradas: number; jaExistentes: number }> {
-    return this.http.post<{ geradas: number; jaExistentes: number }>(
-      `${this.base}/mensalidades/gerar`,
-      null,
-      {
-        params: new HttpParams().set('mes', mes),
-      },
-    );
+    return this.http.post<{ geradas: number; jaExistentes: number }>(`${this.base}/mensalidades/gerar`, null, {
+      params: new HttpParams().set('mes', mes),
+    });
   }
   cancelarMensalidade(id: number, motivo: string): Observable<Mensalidade> {
     return this.http.post<Mensalidade>(`${this.base}/mensalidades/${id}/cancelar`, { motivo });
@@ -171,15 +149,8 @@ export class ParkingApi {
     return this.http.post<Conciliacao>(`${this.base}/pagamentos/conciliacao`, { csv });
   }
   /** Sem motivo, o servidor so aceita quando valor e pagador batem com a cobranca. */
-  confirmarPagamento(
-    id: number,
-    mensalidadeId: number,
-    motivo: string | null,
-  ): Observable<Pagamento> {
-    return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/confirmar`, {
-      mensalidadeId,
-      motivo,
-    });
+  confirmarPagamento(id: number, mensalidadeId: number, motivo: string | null): Observable<Pagamento> {
+    return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/confirmar`, { mensalidadeId, motivo });
   }
   reabrirPagamento(id: number): Observable<Pagamento> {
     return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/reabrir`, {});
@@ -224,16 +195,10 @@ export class ParkingApi {
     return this.http.get<QrWhatsapp>(`${this.base}/atendimento/config/conexao/qr`);
   }
   conectarWhatsapp(): Observable<ConexaoWhatsapp> {
-    return this.http.post<ConexaoWhatsapp>(
-      `${this.base}/atendimento/config/conexao/conectar`,
-      null,
-    );
+    return this.http.post<ConexaoWhatsapp>(`${this.base}/atendimento/config/conexao/conectar`, null);
   }
   desconectarWhatsapp(): Observable<ConexaoWhatsapp> {
-    return this.http.post<ConexaoWhatsapp>(
-      `${this.base}/atendimento/config/conexao/desconectar`,
-      null,
-    );
+    return this.http.post<ConexaoWhatsapp>(`${this.base}/atendimento/config/conexao/desconectar`, null);
   }
   conversas(filtro: FiltroConversas, busca: string, pagina = 0): Observable<ListaConversas> {
     let params = new HttpParams().set('filtro', filtro).set('pagina', pagina).set('tamanho', 30);
@@ -246,9 +211,7 @@ export class ParkingApi {
   /** Sem `depois`: as ultimas mensagens; com ele, so as mais novas que esse id. */
   mensagensConversa(id: number, depois?: number): Observable<MensagemConversa[]> {
     const params = depois ? new HttpParams().set('depois', depois) : undefined;
-    return this.http.get<MensagemConversa[]>(`${this.base}/atendimento/conversas/${id}/mensagens`, {
-      params,
-    });
+    return this.http.get<MensagemConversa[]>(`${this.base}/atendimento/conversas/${id}/mensagens`, { params });
   }
   marcarConversaLida(id: number): Observable<unknown> {
     return this.http.post(`${this.base}/atendimento/conversas/${id}/lida`, null);
@@ -257,15 +220,10 @@ export class ParkingApi {
     return this.http.post<ConversaResumo>(`${this.base}/atendimento/conversas/${id}/assumir`, null);
   }
   responderConversa(id: number, texto: string): Observable<MensagemConversa> {
-    return this.http.post<MensagemConversa>(`${this.base}/atendimento/conversas/${id}/mensagens`, {
-      texto,
-    });
+    return this.http.post<MensagemConversa>(`${this.base}/atendimento/conversas/${id}/mensagens`, { texto });
   }
   finalizarConversa(id: number): Observable<ConversaResumo> {
-    return this.http.post<ConversaResumo>(
-      `${this.base}/atendimento/conversas/${id}/finalizar`,
-      null,
-    );
+    return this.http.post<ConversaResumo>(`${this.base}/atendimento/conversas/${id}/finalizar`, null);
   }
 
   vagas(empresaId?: number): Observable<MapaVagas> {
