@@ -4,6 +4,7 @@ import com.jaasielsilva.parkingpro.audit.AuditService;
 import com.jaasielsilva.parkingpro.audit.TipoEvento;
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.cobranca.EncerramentoCobranca;
 import com.jaasielsilva.parkingpro.empresa.Empresa;
 import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
 import com.jaasielsilva.parkingpro.mail.ComprovanteEmitido;
@@ -41,7 +42,13 @@ public class PagamentoService {
                               BigDecimal valorBaixado, List<ErroLinha> erros) {
     }
 
+    /** O que o Asaas informou de uma cobranca paga. {@code original}: valor sem multa e juros. */
+    public record EntradaDoAsaas(String chave, Long mensalidadeId, BigDecimal pago, BigDecimal original, LocalDate data,
+                                 boolean disponivel) {
+    }
+
     private static final int DIAS_POSSIVEL_REPETICAO = 5;
+    private static final Set<StatusPagamento> QUITAM = Set.of(StatusPagamento.CONFIRMADO, StatusPagamento.A_LIBERAR);
 
     private final PagamentoRepository pagamentos;
     private final MensalidadeRepository mensalidades;
@@ -50,10 +57,12 @@ public class PagamentoService {
     private final EmpresaRepository empresas;
     private final ComprovanteMailer comprovantes;
     private final NotificacaoService notificacoes;
+    private final EncerramentoCobranca encerramento;
 
     public PagamentoService(PagamentoRepository pagamentos, MensalidadeRepository mensalidades,
                             ClienteRepository clientes, AuditService audit, EmpresaRepository empresas,
-                            ComprovanteMailer comprovantes, NotificacaoService notificacoes) {
+                            ComprovanteMailer comprovantes, NotificacaoService notificacoes,
+                            EncerramentoCobranca encerramento) {
         this.pagamentos = pagamentos;
         this.mensalidades = mensalidades;
         this.clientes = clientes;
@@ -61,6 +70,7 @@ public class PagamentoService {
         this.empresas = empresas;
         this.comprovantes = comprovantes;
         this.notificacoes = notificacoes;
+        this.encerramento = encerramento;
     }
 
     /** Baixa manual de uma mensalidade em aberto, pelo valor cobrado. */
@@ -78,8 +88,9 @@ public class PagamentoService {
                 c.getDocumento(), null, user.userId());
         p.vincular(m.getEmpresaId(), c.getId(), m.getId());
         pagamentos.save(p);
+        encerramento.pagaPorFora(m.getId());
         registrar(TipoEvento.PAGAMENTO_BAIXA, user, "manual pagamento=" + p.getId() + " mensalidade=" + m.getId());
-        emitirComprovante(user, c, m, p);
+        emitirComprovante(user.tenantId(), c, m, p);
         return p;
     }
 
@@ -133,7 +144,8 @@ public class PagamentoService {
                         l.documento(), null, user.userId()).comChave(chave);
                 p.vincular(m.getEmpresaId(), m.getClienteId(), m.getId());
                 pagamentos.save(p);
-                emitirComprovante(user, cliente.get(), m, p);
+                encerramento.pagaPorFora(m.getId());
+                emitirComprovante(user.tenantId(), cliente.get(), m, p);
                 baixados++;
                 total = total.add(l.valor());
             } else {
@@ -199,7 +211,8 @@ public class PagamentoService {
         p.confirmar(semMotivo ? "Conferido manualmente" : motivo.trim(), ajuste);
         m.baixar(p.getPagoEm());
         p.vincular(m.getEmpresaId(), m.getClienteId(), m.getId());
-        emitirComprovante(user, c, m, p);
+        encerramento.pagaPorFora(m.getId());
+        emitirComprovante(user.tenantId(), c, m, p);
         registrar(TipoEvento.PAGAMENTO_CONFERIDO, user, "confirmado pagamento=" + p.getId() + " mensalidade=" + m.getId()
                 + " ajuste=" + ajuste.toPlainString() + " outroPagador=" + outroPagador);
         return p;
@@ -213,29 +226,85 @@ public class PagamentoService {
         return p;
     }
 
+    /**
+     * Cobranca paga no Asaas. Repetir nao duplica: a chave e uma por cobranca. Com a mensalidade em aberto e o valor original
+     * igual, da baixa (multa e juros ficam em "ajuste"); senao o dinheiro vai para conferencia.
+     */
+    @Transactional
+    public void receberDoAsaas(EntradaDoAsaas e, Long tenantId) {
+        Optional<Pagamento> existente = pagamentos.findByChaveExterna(e.chave());
+        if (existente.isPresent()) {
+            Pagamento p = existente.get();
+            if (p.getStatus() == StatusPagamento.A_LIBERAR && e.disponivel()) {
+                p.liberar();
+                audit.sucesso(TipoEvento.PAGAMENTO_ASAAS, null, tenantId, "liberado pagamento=" + p.getId());
+            }
+            return;
+        }
+        Mensalidade m = mensalidades.findById(e.mensalidadeId())
+                .orElseThrow(() -> BusinessException.notFound("Mensalidade nao encontrada"));
+        Cliente c = clientes.findById(m.getClienteId()).orElseThrow(() -> BusinessException.notFound("Cliente nao encontrado"));
+        BigDecimal original = e.original() == null ? e.pago() : e.original();
+        BigDecimal diferenca = e.pago().subtract(m.getValor());
+        boolean aberta = m.getStatus() == StatusMensalidade.ABERTA;
+        boolean quita = aberta && original.compareTo(m.getValor()) == 0 && diferenca.signum() >= 0;
+        String observacao = quita ? (diferenca.signum() > 0 ? "Inclui multa e juros por atraso" : null)
+                : aberta ? "Valor pago no Asaas diferente da mensalidade"
+                : "Pago no Asaas com a mensalidade já encerrada: possível pagamento em dobro";
+        StatusPagamento status = !quita ? StatusPagamento.EM_CONFERENCIA
+                : e.disponivel() ? StatusPagamento.CONFIRMADO : StatusPagamento.A_LIBERAR;
+        Instant pagoEm = e.data() == null ? Instant.now() : Fuso.inicioDoDia(e.data());
+        Pagamento p = new Pagamento(e.pago(), pagoEm, OrigemPagamento.ASAAS, status, c.getDocumento(), observacao, null)
+                .comChave(e.chave());
+        p.vincular(m.getEmpresaId(), m.getClienteId(), quita ? m.getId() : null);
+        if (quita) {
+            m.baixar(pagoEm);
+            p.comDiferenca(diferenca);
+        }
+        pagamentos.save(p);
+        if (quita) {
+            emitirComprovante(tenantId, c, m, p);
+        } else {
+            notificacoes.avisar(Set.of(Papel.ADMIN, Papel.FINANCEIRO), null, "1 pagamento do Asaas para conferir", observacao + ".",
+                    "/cobrancas/pagamentos");
+        }
+        audit.sucesso(TipoEvento.PAGAMENTO_ASAAS, null, tenantId, status + " pagamento=" + p.getId() + " mensalidade=" + m.getId());
+    }
+
+    /** Cobranca estornada no Asaas: o pagamento sai do recebido e a mensalidade que ele quitava volta a ficar em aberto. */
+    @Transactional
+    public void estornarDoAsaas(String chave, Long tenantId) {
+        pagamentos.findByChaveExterna(chave).filter(p -> p.getStatus() != StatusPagamento.ESTORNADO).ifPresent(p -> {
+            if (p.estornar()) {
+                mensalidades.findById(p.getMensalidadeId()).ifPresent(Mensalidade::reabrir);
+            }
+            audit.sucesso(TipoEvento.PAGAMENTO_ASAAS, null, tenantId, "estornado pagamento=" + p.getId());
+        });
+    }
+
     /** Reenvia o comprovante de uma mensalidade ja paga, a pedido do operador. */
     @Transactional
     public void reenviarComprovante(Long mensalidadeId, AuthPrincipal user) {
         Mensalidade m = mensalidades.findById(mensalidadeId)
                 .orElseThrow(() -> BusinessException.notFound("Mensalidade nao encontrada"));
         Pagamento p = pagamentos
-                .findFirstByMensalidadeIdAndStatusOrderByIdDesc(m.getId(), StatusPagamento.CONFIRMADO)
+                .findFirstByMensalidadeIdAndStatusInOrderByIdDesc(m.getId(), QUITAM)
                 .orElseThrow(() -> BusinessException.conflict("Esta mensalidade ainda nao foi paga"));
         Cliente c = clientes.findById(m.getClienteId())
                 .orElseThrow(() -> BusinessException.notFound("Cliente nao encontrado"));
         if (c.getEmail() == null) {
             throw BusinessException.badRequest("O cliente nao tem e-mail cadastrado");
         }
-        emitirComprovante(user, c, m, p);
+        emitirComprovante(user.tenantId(), c, m, p);
         registrar(TipoEvento.COMPROVANTE_REENVIADO, user, "pagamento=" + p.getId() + " mensalidade=" + m.getId());
     }
 
-    private void emitirComprovante(AuthPrincipal user, Cliente c, Mensalidade m, Pagamento p) {
+    private void emitirComprovante(Long tenantId, Cliente c, Mensalidade m, Pagamento p) {
         if (c.getEmail() == null) {
             return;
         }
         String estacionamento = empresas.findById(m.getEmpresaId()).map(Empresa::getNome).orElse("");
-        comprovantes.enfileirar(user.tenantId(), new ComprovanteEmitido(c.getEmail(), c.getNome(), estacionamento,
+        comprovantes.enfileirar(tenantId, new ComprovanteEmitido(c.getEmail(), c.getNome(), estacionamento,
                 YearMonth.from(m.getCompetencia()), p.getValor(), LocalDate.ofInstant(p.getPagoEm(), Fuso.BR)));
     }
 

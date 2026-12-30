@@ -54,6 +54,10 @@ services:
       DB_PASSWORD: ${APP_DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env (minimo 32 caracteres)}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?defina MFA_ENCRYPTION_KEY no .env (openssl rand -base64 32)}
+      # Cobranca pelo Asaas: vazio = desligada. Enquanto ASAAS_PRODUCAO_LIBERADA for false, so o ambiente de testes e aceito.
+      ASAAS_ENCRYPTION_KEY: ${ASAAS_ENCRYPTION_KEY:-}
+      ASAAS_ENCRYPTION_KEY_ANTERIOR: ${ASAAS_ENCRYPTION_KEY_ANTERIOR:-}
+      ASAAS_PRODUCAO_LIBERADA: ${ASAAS_PRODUCAO_LIBERADA:-false}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
       APP_DEMO_ENABLED: ${APP_DEMO_ENABLED:-false}

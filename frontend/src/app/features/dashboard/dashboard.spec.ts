@@ -9,7 +9,7 @@ import { Dashboard } from './dashboard';
 const DADOS = {
   mes: '2026-12',
   vagas: { total: 200, ocupadas: 156, livres: 44, reservadas: 0, ocupacaoPercentual: 78 },
-  cobrancas: { recebido: 177000, aReceber: 900, aVencer: 600, vencido: 300, quantidade: 9, vencidas: 2 },
+  cobrancas: { recebido: 177000, aLiberar: 0, aReceber: 900, aVencer: 600, vencido: 300, quantidade: 9, vencidas: 2 },
   recebido: { valor: 177000, mesAnterior: 163000, variacaoPercentual: 8.6 },
   reconciliacao: { baixadosHoje: 12, valorBaixadoHoje: 24600, aguardandoConferencia: 2 },
   ultimosPagamentos: [{ id: 1, pagoEm: '2026-12-13T10:45:00Z', clienteNome: 'Maria Silva', valor: 150, status: 'CONFIRMADO' }],

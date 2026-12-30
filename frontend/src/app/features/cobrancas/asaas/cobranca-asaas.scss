@@ -1,0 +1,37 @@
+:host {
+  display: block;
+}
+
+.pix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.pix__qr {
+  // O QR Code precisa de fundo branco para o celular ler, tambem no tema escuro.
+  padding: 8px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.pix__codigo {
+  flex: 1 1 260px;
+  min-width: 0;
+
+  textarea {
+    width: 100%;
+    height: auto;
+    padding: 8px 10px;
+    font-family: monospace;
+    resize: none;
+  }
+}
+
+.estorno {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}

@@ -1,0 +1,131 @@
+<app-page-header title="Recebimento" subtitle="Cobre por Pix, boleto e cartão com a sua conta do Asaas" />
+<a class="pp-link pp-voltar" routerLink="/configuracoes">‹ Voltar às configurações</a>
+
+<app-feedback [mensagem]="erro()" />
+
+@if (dados(); as d) {
+  @if (!d.disponivel) {
+    <section class="pp-aviso" role="status">
+      <mat-icon aria-hidden="true">build</mat-icon>
+      <div>
+        <strong>A cobrança pelo Asaas ainda não foi ligada neste servidor</strong><br />
+        Falta definir <code>ASAAS_ENCRYPTION_KEY</code> no arquivo de configuração do servidor e reiniciar.
+      </div>
+    </section>
+  } @else {
+    @if (conta(); as c) {
+      <section class="pp-card pp-mb" aria-labelledby="t-conta">
+        <h2 id="t-conta" class="pp-card__title">
+          <span><mat-icon>account_balance</mat-icon>Conta conectada</span>
+          <span [class]="situacao(c).classe">{{ situacao(c).rotulo }}</span>
+        </h2>
+        <dl class="pp-fatos">
+          <dt>Conta</dt>
+          <dd>{{ c.nome ?? '—' }}</dd>
+          <dt>Ambiente</dt>
+          <dd>
+            {{ c.ambiente === 'SANDBOX' ? 'Testes: nenhum cliente é cobrado de verdade' : 'Produção: cobranças reais' }}
+          </dd>
+          <dt>Chave</dt>
+          <dd>termina em {{ c.chaveFinal }}</dd>
+          <dt>Avisos de pagamento</dt>
+          <dd>{{ avisos(c) }}</dd>
+          @if (c.ultimoAvisoEm) {
+            <dt>Último aviso</dt>
+            <dd>{{ c.ultimoAvisoEm | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          }
+          @if (c.verificadaEm) {
+            <dt>Verificada em</dt>
+            <dd>{{ c.verificadaEm | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          }
+        </dl>
+        <div class="pp-acoes">
+          <button type="button" class="pp-btn" [disabled]="ocupado()" (click)="verificar()">
+            <mat-icon>sync</mat-icon>Verificar conexão
+          </button>
+          @if (!mostraChave()) {
+            <button type="button" class="pp-btn pp-btn--ghost" (click)="trocando.set(true)">Trocar a chave</button>
+          }
+          <button type="button" class="pp-btn pp-btn--perigo" [disabled]="ocupado()" (click)="desconectar()">Desconectar</button>
+        </div>
+      </section>
+    }
+
+    @if (mostraChave()) {
+      <section class="pp-card pp-mb" aria-labelledby="t-chave">
+        <h2 id="t-chave" class="pp-card__title">{{ conta() ? 'Trocar a chave' : 'Conectar o Asaas' }}</h2>
+        @if (temMfa()) {
+          <ol class="hint">
+            <li>
+              {{
+                d.producaoLiberada
+                  ? 'Entre na sua conta do Asaas.'
+                  : 'Crie uma conta no ambiente de testes do Asaas (sandbox.asaas.com). Ela é separada da conta real.'
+              }}
+            </li>
+            <li>No menu do Asaas, abra Integrações › Chaves de API e gere uma chave.</li>
+            <li>Cole a chave abaixo. Ela é guardada cifrada e não aparece de novo.</li>
+            <li>No código, digite os 6 números que o aplicativo autenticador do seu celular mostra agora.</li>
+          </ol>
+          <form class="pp-form pp-mt" [formGroup]="chave" (ngSubmit)="conectar()">
+            <label>
+              Chave de API
+              <input class="pp-input" type="password" formControlName="chave" maxlength="500" autocomplete="off" />
+            </label>
+            <label>
+              Código do aplicativo autenticador
+              <input class="pp-input" formControlName="codigo" maxlength="20" placeholder="6 números" autocomplete="one-time-code" />
+            </label>
+            <div class="pp-form__actions">
+              <button type="submit" class="pp-btn" [disabled]="ocupado() || chave.invalid">
+                {{ ocupado() ? 'Conectando…' : 'Conectar' }}
+              </button>
+              @if (trocando()) {
+                <button type="button" class="pp-btn pp-btn--ghost" (click)="fecharChave()">Voltar</button>
+              }
+            </div>
+          </form>
+        } @else {
+          <p class="pp-m0">
+            Esta chave movimenta dinheiro. Antes de colar, ligue a verificação em duas etapas do seu usuário. Um aplicativo no
+            celular, como o Google Authenticator, passa a mostrar um código de 6 números, que pedimos aqui e em cada estorno.
+          </p>
+          <div class="pp-acoes">
+            <a class="pp-btn" routerLink="/configuracoes/seguranca"><mat-icon>key</mat-icon>Ligar as duas etapas</a>
+          </div>
+        }
+      </section>
+    }
+
+    @if (conta()) {
+      <section class="pp-card" aria-labelledby="t-opcoes">
+        <h2 id="t-opcoes" class="pp-card__title">Opções da cobrança</h2>
+        <form class="pp-form" [formGroup]="opcoes" (ngSubmit)="salvarOpcoes()">
+          <label>
+            Recebe por
+            <select class="pp-input" formControlName="empresaId">
+              <option value="">Todos os estacionamentos</option>
+              @for (e of empresas(); track e.id) {
+                <option [value]="e.id">{{ e.nome }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Multa por atraso (%, até 2)
+            <input class="pp-input" type="number" min="0" max="2" step="0.01" formControlName="multa" />
+          </label>
+          <label>
+            Juros ao mês (%, até 1)
+            <input class="pp-input" type="number" min="0" max="1" step="0.01" formControlName="juros" />
+          </label>
+          <div class="pp-form__actions">
+            <button type="submit" class="pp-btn" [disabled]="ocupado() || opcoes.invalid || opcoes.pristine">Salvar opções</button>
+          </div>
+        </form>
+        <p class="hint">Valem para as próximas cobranças. As já emitidas não mudam. Cobre só a multa e os juros do seu contrato.</p>
+      </section>
+    }
+  }
+} @else if (!erro()) {
+  <p class="hint">Carregando…</p>
+}

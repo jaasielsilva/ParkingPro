@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { RouterLink } from '@angular/router';
 import { origemPagamento, situacaoPagamento } from '../../core/api/cobranca';
 import { formatarDocumento, mensagemDeErro } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
@@ -18,7 +19,7 @@ const MAX_BYTES = 900_000;
 /** Reconciliacao: importa a planilha (CSV), da baixa no que reconhece e deixa o resto para conferencia. */
 @Component({
   selector: 'app-pagamentos',
-  imports: [Abas, EscolherCliente, Feedback, CurrencyPipe, DatePipe, MatIconModule, MatPaginatorModule, PageHeader],
+  imports: [Abas, EscolherCliente, Feedback, CurrencyPipe, DatePipe, MatIconModule, MatPaginatorModule, PageHeader, RouterLink],
   templateUrl: './pagamentos.html',
   host: { class: 'pp-tela-lista' },
   styleUrl: './pagamentos.scss',

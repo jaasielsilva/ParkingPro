@@ -61,6 +61,19 @@ const GRUPOS: Grupo[] = [
     ],
   },
   {
+    id: 'recebimento',
+    titulo: 'Cobrança',
+    soAdmin: true,
+    cartoes: [
+      {
+        rota: '/configuracoes/recebimento',
+        icone: 'account_balance',
+        titulo: 'Recebimento',
+        frase: 'Conecte o Asaas para cobrar por Pix, boleto e cartão.',
+      },
+    ],
+  },
+  {
     id: 'registros',
     titulo: 'Segurança e registros',
     soAdmin: true,

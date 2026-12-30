@@ -5,6 +5,7 @@ import com.jaasielsilva.parkingpro.audit.TipoEvento;
 import com.jaasielsilva.parkingpro.cliente.Busca;
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.cobranca.EncerramentoCobranca;
 import com.jaasielsilva.parkingpro.pagamento.PagamentoRepository;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
@@ -31,9 +32,9 @@ public class MensalidadeService {
 
     /**
      * Totais da competencia. "recebido" soma o que entrou de fato (inclui diferencas aceitas na conferencia);
-     * aReceber = aVencer + vencido.
+     * aReceber = aVencer + vencido. aLiberar: cartao aprovado no Asaas cujo dinheiro ainda nao esta disponivel (fora de recebido).
      */
-    public record Resumo(BigDecimal recebido, BigDecimal aReceber, BigDecimal aVencer, BigDecimal vencido, int quantidade,
+    public record Resumo(BigDecimal recebido, BigDecimal aLiberar, BigDecimal aReceber, BigDecimal aVencer, BigDecimal vencido, int quantidade,
                          int vencidas) {
     }
 
@@ -51,13 +52,15 @@ public class MensalidadeService {
     private final ClienteRepository clientes;
     private final PagamentoRepository pagamentos;
     private final AuditService audit;
+    private final EncerramentoCobranca encerramento;
 
     public MensalidadeService(MensalidadeRepository mensalidades, ClienteRepository clientes,
-                              PagamentoRepository pagamentos, AuditService audit) {
+                              PagamentoRepository pagamentos, AuditService audit, EncerramentoCobranca encerramento) {
         this.mensalidades = mensalidades;
         this.clientes = clientes;
         this.pagamentos = pagamentos;
         this.audit = audit;
+        this.encerramento = encerramento;
     }
 
     /** mes nulo = todas as competencias. */
@@ -92,7 +95,8 @@ public class MensalidadeService {
                 aVencer = aVencer.add(m.getValor());
             }
         }
-        return new Resumo(pagamentos.somaDaCompetencia(mes.atDay(1)), aVencer.add(vencido), aVencer, vencido, quantidade, vencidas);
+        return new Resumo(pagamentos.somaDaCompetencia(mes.atDay(1)), pagamentos.somaALiberar(mes.atDay(1)),
+                aVencer.add(vencido), aVencer, vencido, quantidade, vencidas);
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +145,7 @@ public class MensalidadeService {
     public Mensalidade cancelar(Long id, String motivo, AuthPrincipal user) {
         Mensalidade m = exigir(id);
         m.cancelar(motivo.trim());
+        encerramento.mensalidadeCancelada(id);
         registrar(TipoEvento.MENSALIDADE_CANCELADA, user, "mensalidade=" + id);
         return m;
     }

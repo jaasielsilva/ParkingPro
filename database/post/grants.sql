@@ -33,3 +33,7 @@ DENY DELETE ON OBJECT::dbo.usuario TO [$(APP_DB_USER)];
 -- Revisao de acesso e evidencia: nenhum codigo apaga (UPDATE continua, para decidir e concluir).
 DENY DELETE ON OBJECT::dbo.revisao_acesso TO [$(APP_DB_USER)];
 DENY DELETE ON OBJECT::dbo.revisao_acesso_item TO [$(APP_DB_USER)];
+
+-- Cobranca e conta de recebimento sao registro financeiro: a cobranca se cancela e a conta se desconecta, nada se apaga.
+DENY DELETE ON OBJECT::dbo.cobranca TO [$(APP_DB_USER)];
+DENY DELETE ON OBJECT::dbo.conta_recebimento TO [$(APP_DB_USER)];

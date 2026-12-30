@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, inject, input, numberAttribute, signal } from '@angular/core';
+import { Component, OnInit, inject, input, numberAttribute, signal, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -11,11 +11,12 @@ import { Mensalidade, Pagamento } from '../../../core/api/parking.models';
 import { FeedbackService } from '../../../core/feedback/feedback.service';
 import { Feedback } from '../../../shared/feedback/feedback';
 import { PageHeader } from '../../../shared/page-header/page-header';
+import { CobrancaAsaasCartao } from '../asaas/cobranca-asaas';
 
 /** Uma cobranca: situacao, recebimentos e o que se pode fazer com ela. */
 @Component({
   selector: 'app-cobranca-detalhe',
-  imports: [Feedback, CurrencyPipe, DatePipe, MatIconModule, PageHeader, RouterLink],
+  imports: [CobrancaAsaasCartao, Feedback, CurrencyPipe, DatePipe, MatIconModule, PageHeader, RouterLink],
   templateUrl: './cobranca-detalhe.html',
 })
 export class CobrancaDetalhe implements OnInit {
@@ -25,6 +26,8 @@ export class CobrancaDetalhe implements OnInit {
 
   /** Vem da rota /cobrancas/:id. */
   readonly id = input.required({ transform: numberAttribute });
+
+  private readonly asaas = viewChild(CobrancaAsaasCartao);
 
   protected readonly cobranca = signal<Mensalidade | null>(null);
   protected readonly pagamentos = signal<Pagamento[]>([]);
@@ -77,6 +80,7 @@ export class CobrancaDetalhe implements OnInit {
         this.ocupado.set(false);
         void this.feedback.sucesso(aviso);
         this.carregar();
+        this.asaas()?.recarregar(); // receber ou cancelar aqui encerra a cobranca no Asaas
       },
       error: (e) => {
         this.ocupado.set(false);
@@ -85,7 +89,7 @@ export class CobrancaDetalhe implements OnInit {
     });
   }
 
-  private carregar(): void {
+  protected carregar(): void {
     this.api.mensalidade(this.id()).subscribe({
       next: (m) => this.cobranca.set(m),
       error: (e) => this.erro.set(mensagemDeErro(e)),

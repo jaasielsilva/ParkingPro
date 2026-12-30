@@ -17,6 +17,7 @@ Estado completo da aplicação: `docs/ESTADO-ATUAL.md`.
 backend/                 API (pacote base com.jaasielsilva.parkingpro)
   auth/ (session, mfa, throttle, token)  user/  security/  tenant/  audit/  mail/  shared/
   empresa/ cliente/ vaga/ mensalidade/ pagamento/ (baixa + conciliação por CSV)  dashboard/  demo/ (dados de demonstração, off por padrão)
+  cobranca/ (Asaas: conta, fila de emissão, webhook, estorno; só sandbox; ADR 0011)
   acesso/ (matriz de acesso como código e revisão periódica; ADR 0010)  equipe/ (convite, papel, desativar)  relatorio/ (CSV e dados do titular)  notificacao/ (sino: um aviso por usuário, sem dado pessoal)
   atendimento/ (bot de WhatsApp: webhook público, canais meta/waha, outbox; ADR 0006)
 frontend/                SPA: core/ (api, auth, config, navegação, tema), layout/ (shell com sidebar escura),
@@ -53,6 +54,7 @@ cd frontend && npx ng test --watch=false && npx ng build
 11. Todo código novo de regra de negócio vem com teste. Teste negativo (sem permissão, entrada inválida, outro tenant) vale tanto quanto o caminho feliz.
 12. Decisão arquitetural relevante vira ADR em `docs/adr/`. Atualize `docs/ESTADO-ATUAL.md` quando o estado mudar.
 13. O app roda no banco com o usuário `app_runtime` (sem DDL; sem UPDATE/DELETE na auditoria; sem DELETE em cadastros, usuários, pagamentos e mensalidades). Mudou permissão? Edite `database/post/grants.sql`.
+14. **Asaas:** aviso (webhook) nunca dá baixa; a situação vem sempre da consulta à API, e o dinheiro entra só por `PagamentoService`. Chamada ao Asaas fica fora de transação. A chave da conta nunca sai pela API, por log ou pela auditoria. `ASAAS_PRODUCAO_LIBERADA` só muda com autorização do dono.
 
 ## Frontend
 - Tela de configuração nova: rota `configuracoes/<nome>`, cartão em `features/configuracoes/central/central.ts` e link `.pp-voltar` para `/configuracoes`.
@@ -70,6 +72,7 @@ cd frontend && npx ng test --watch=false && npx ng build
 ## Ambiente e armadilhas conhecidas
 - Jackson 3: use `tools.jackson.*` (só as anotações continuam em `com.fasterxml.jackson.annotation`). Os erros são `JacksonException`, não `IOException`, e `asString()` lança exceção se o campo for objeto ou lista: em entrada externa use `asString("")`.
 - Git Bash no Windows converte caminhos `/...` em argumentos: use `MSYS_NO_PATHCONV=1` ao chamar `docker run`/`docker exec` com caminhos Linux.
+- Teste falha com `Unable to establish loopback connection` (Windows): o Java não abre socket local na pasta temporária. Rode com `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<pasta curta, ex.: backend/target>`.
 - Com o Docker fora do ar, os testes de integração são pulados e o Maven dá sucesso: confira `Skipped: 0`.
 - Dependências: após upgrade do Spring Boot, rode a varredura Trivy no JAR (`docs/ESTADO-ATUAL.md` §Vulnerabilidades) e revise `.trivyignore.yaml`.
 

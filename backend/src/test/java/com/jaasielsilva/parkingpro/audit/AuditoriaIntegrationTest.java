@@ -37,7 +37,9 @@ class AuditoriaIntegrationTest extends ApiIntegrationTestBase {
             "POST /api/v1/auth/refresh", "renovacao automatica a cada poucos minutos; so o reuso suspeito vira evento",
             "POST /api/v1/atendimento/conversas/{id}/lida", "marca de leitura, disparada ao abrir a conversa",
             "POST /api/v1/notificacoes/lidas", "marca de leitura do proprio sino",
-            "POST /api/v1/atendimento/webhook/{canal}", "entrada automatica de mensagem, sem usuario; a recusa vira evento");
+            "POST /api/v1/atendimento/webhook/{canal}", "entrada automatica de mensagem, sem usuario; a recusa vira evento",
+            "POST /api/v1/cobrancas/webhook/asaas/{conta}", "aviso automatico, sem usuario; a recusa e a mudanca de situacao viram evento",
+            "POST /api/v1/cobrancas/{id}/atualizar", "so consulta o Asaas; o que mudar vira COBRANCA_SITUACAO e PAGAMENTO_ASAAS");
 
     static {
         String v = "/api/v1";
@@ -76,6 +78,15 @@ class AuditoriaIntegrationTest extends ApiIntegrationTestBase {
         AUDITADOS.put("POST " + v + "/vagas/{id}/restaurar", VAGA_RESTAURADA);
         AUDITADOS.put("POST " + v + "/mensalidades/gerar", MENSALIDADES_GERADAS);
         AUDITADOS.put("POST " + v + "/mensalidades/{id}/cancelar", MENSALIDADE_CANCELADA);
+        AUDITADOS.put("POST " + v + "/cobrancas/mensalidade/{mensalidadeId}", COBRANCA_EMITIDA);
+        AUDITADOS.put("POST " + v + "/cobrancas/emitir", COBRANCA_EMITIDA);
+        AUDITADOS.put("POST " + v + "/cobrancas/{id}/tentar-de-novo", COBRANCA_EMITIDA);
+        AUDITADOS.put("POST " + v + "/cobrancas/{id}/cancelar", COBRANCA_CANCELADA);
+        AUDITADOS.put("POST " + v + "/cobrancas/{id}/estornar", COBRANCA_ESTORNO);
+        AUDITADOS.put("PUT " + v + "/recebimento/conta", ASAAS_CONTA_CONECTADA);
+        AUDITADOS.put("PUT " + v + "/recebimento/conta/opcoes", ASAAS_CONTA_ALTERADA);
+        AUDITADOS.put("POST " + v + "/recebimento/conta/verificar", ASAAS_CONTA_ALTERADA);
+        AUDITADOS.put("POST " + v + "/recebimento/conta/desconectar", ASAAS_CONTA_DESCONECTADA);
         AUDITADOS.put("POST " + v + "/pagamentos/baixa", PAGAMENTO_BAIXA);
         AUDITADOS.put("POST " + v + "/pagamentos/comprovante", COMPROVANTE_REENVIADO);
         AUDITADOS.put("POST " + v + "/pagamentos/conciliacao", CONCILIACAO_IMPORTADA);

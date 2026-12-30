@@ -28,6 +28,12 @@ EOF
   )
 fi
 
+# Chave que cifra a chave de API do Asaas (ADR 0011). Entra tambem num .env que ja existia. Guarde uma copia: sem ela,
+# cada conta precisa colar a chave do Asaas de novo.
+if ! grep -q '^ASAAS_ENCRYPTION_KEY=' .env; then
+  printf '\nASAAS_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" >> .env
+fi
+
 "${COMPOSE[@]}" up -d --build --remove-orphans
 
 # Site do nginx do servidor. Se a configuracao nao passar no teste, desfaz: o nginx atende outros sistemas.

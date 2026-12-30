@@ -1,0 +1,172 @@
+@if (painel(); as p) {
+  @if (p.cobranca || p.podeEmitir) {
+    <section class="pp-card pp-mt" aria-labelledby="t-asaas">
+      <h2 id="t-asaas" class="pp-card__title">
+        <span><mat-icon>account_balance</mat-icon>Cobrança pelo Asaas</span>
+        @if (p.ambiente === 'SANDBOX') {
+          <span class="pp-badge pp-badge--muted">Ambiente de testes</span>
+        }
+      </h2>
+      <app-feedback [mensagem]="erro()" />
+
+      @if (cobranca(); as c) {
+        <dl class="pp-fatos">
+          <dt>Situação</dt>
+          <dd>
+            <span [class]="situacao(c.status).classe">{{ situacao(c.status).rotulo }}</span>
+          </dd>
+          @if (c.erro) {
+            <dt>O que houve</dt>
+            <dd>{{ c.erro }}</dd>
+          }
+          @if (c.status === 'ABERTA' || c.valorPago !== null) {
+            <dt>Forma</dt>
+            <dd>{{ c.status === 'RECEBIDA_FORA' ? 'Fora do Asaas' : forma(c.forma) }}</dd>
+          }
+          @if (c.valorPago !== null) {
+            <dt>Valor pago</dt>
+            <dd>
+              {{ c.valorPago | currency: 'BRL' }}
+              @if (c.valorLiquido !== null) {
+                <span class="hint">({{ c.valorLiquido | currency: 'BRL' }} depois da tarifa do Asaas)</span>
+              }
+            </dd>
+          }
+          @if (c.estornoMotivo) {
+            <dt>Motivo do estorno</dt>
+            <dd>{{ c.estornoMotivo }}</dd>
+          }
+          @if (c.numeroNoAsaas) {
+            <dt>Número no Asaas</dt>
+            <dd>{{ c.numeroNoAsaas }}</dd>
+          }
+          @if (c.atualizadaEm) {
+            <dt>Conferida em</dt>
+            <dd>{{ c.atualizadaEm | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          }
+        </dl>
+
+        @if (c.status === 'ESTORNANDO' && c.linkEstorno) {
+          <p class="pp-mt">
+            Boleto não tem devolução automática. Envie este link para quem pagou informar a conta que vai receber:
+            <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" (click)="copiar(c.linkEstorno, 'Link do estorno')">
+              <mat-icon>content_copy</mat-icon>Copiar link do estorno
+            </button>
+          </p>
+        }
+
+        <div class="pp-acoes">
+          @if (c.status === 'ABERTA') {
+            @if (c.link) {
+              <button type="button" class="pp-btn" (click)="copiar(c.link, 'Link')">
+                <mat-icon>content_copy</mat-icon>Copiar link de pagamento
+              </button>
+            }
+            @if (!pix()) {
+              <button type="button" class="pp-btn pp-btn--ghost" [disabled]="ocupado()" (click)="verPix(c)">
+                <mat-icon>qr_code_2</mat-icon>Ver Pix
+              </button>
+            }
+          }
+          @if (c.link) {
+            <a class="pp-btn pp-btn--ghost" [href]="c.link" target="_blank" rel="noopener noreferrer">
+              <mat-icon>open_in_new</mat-icon>Abrir no Asaas
+            </a>
+          }
+          @if (c.numeroNoAsaas) {
+            <button
+              type="button"
+              class="pp-btn pp-btn--ghost"
+              [disabled]="ocupado()"
+              (click)="acao(c, 'atualizar', 'Situação conferida no Asaas')"
+            >
+              <mat-icon>sync</mat-icon>Atualizar
+            </button>
+          }
+          @if (isAdmin()) {
+            @if (c.status === 'ERRO') {
+              <button
+                type="button"
+                class="pp-btn"
+                [disabled]="ocupado()"
+                (click)="acao(c, 'tentar-de-novo', 'Nova tentativa a caminho do Asaas')"
+              >
+                Tentar de novo
+              </button>
+            }
+            @if (podeCancelar()) {
+              <button type="button" class="pp-btn pp-btn--perigo" [disabled]="ocupado()" (click)="cancelar(c)">
+                Cancelar no Asaas
+              </button>
+            }
+            @if (podeEstornar() && !estornando()) {
+              <button type="button" class="pp-btn pp-btn--perigo" (click)="estornando.set(true)">Estornar</button>
+            }
+          }
+        </div>
+
+        @if (pix(); as x) {
+          <div class="pix">
+            <img class="pix__qr" [src]="'data:image/png;base64,' + x.imagem" alt="QR Code do Pix" width="180" height="180" />
+            <div class="pix__codigo">
+              <label class="hint" for="pix-codigo">Pix copia e cola</label>
+              <textarea id="pix-codigo" class="pp-input" rows="4" readonly [value]="x.codigo"></textarea>
+              <div class="pp-acoes">
+                <button type="button" class="pp-btn pp-btn--small" (click)="copiar(x.codigo, 'Código Pix')">
+                  <mat-icon>content_copy</mat-icon>Copiar código
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (estornando()) {
+          <form class="estorno" (submit)="$event.preventDefault(); estornar(c)">
+            <p class="pp-m0">
+              Devolve <strong>{{ c.valorPago | currency: 'BRL' }}</strong> para quem pagou. A tarifa do Asaas não volta, e a
+              mensalidade fica em aberto de novo.
+            </p>
+            <div class="pp-form pp-mt">
+              <label>
+                Motivo
+                <input class="pp-input" maxlength="200" [value]="motivo()" (input)="motivo.set($any($event.target).value)" />
+              </label>
+              <label>
+                Código do aplicativo autenticador
+                <input
+                  class="pp-input"
+                  maxlength="20"
+                  autocomplete="one-time-code"
+                  placeholder="6 números"
+                  [value]="codigo()"
+                  (input)="codigo.set($any($event.target).value)"
+                />
+              </label>
+              <div class="pp-form__actions">
+                <button type="submit" class="pp-btn pp-btn--perigo" [disabled]="ocupado() || !motivo().trim() || !codigo().trim()">
+                  Confirmar estorno
+                </button>
+                <button type="button" class="pp-btn pp-btn--ghost" (click)="fecharEstorno()">Voltar</button>
+              </div>
+            </div>
+          </form>
+        }
+      }
+
+      @if (p.podeEmitir) {
+        <p class="hint">
+          {{ p.cobranca ? 'A cobrança anterior foi encerrada. Você pode emitir outra.' : 'O cliente recebe um link e escolhe entre Pix, boleto e cartão.' }}
+        </p>
+        @if (isAdmin()) {
+          <div class="pp-acoes">
+            <button type="button" class="pp-btn" [disabled]="ocupado()" (click)="emitir()">
+              <mat-icon>add_card</mat-icon>Emitir no Asaas
+            </button>
+          </div>
+        }
+      }
+    </section>
+  }
+} @else {
+  <app-feedback [mensagem]="erro()" />
+}

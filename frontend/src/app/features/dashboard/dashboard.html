@@ -28,6 +28,9 @@
     @if (d.cobrancas; as c) {
       <div class="pp-card pp-kpi pp-kpi--ok">
         <span class="hint">Recebido das cobranças do mês</span><strong>{{ c.recebido | currency: 'BRL' }}</strong>
+        @if (c.aLiberar) {
+          <span class="hint">+ {{ c.aLiberar | currency: 'BRL' }} do cartão, a liberar</span>
+        }
       </div>
       <div class="pp-card pp-kpi">
         <span class="hint">A vencer</span><strong>{{ c.aVencer | currency: 'BRL' }}</strong>

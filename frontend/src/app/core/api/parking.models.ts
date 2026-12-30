@@ -84,10 +84,27 @@ export interface Mensalidade {
   vencida: boolean;
   podeReenviar: boolean;
   cancelamentoMotivo: string | null;
+  /** Situacao da cobranca mais recente no Asaas; nula quando nunca foi emitida por la. */
+  cobranca: StatusCobranca | null;
 }
+
+export type StatusCobranca =
+  | 'PENDENTE'
+  | 'ABERTA'
+  | 'A_LIBERAR'
+  | 'RECEBIDA'
+  | 'RECEBIDA_FORA'
+  | 'ENCERRANDO'
+  | 'CANCELADA'
+  | 'ESTORNANDO'
+  | 'ESTORNADA'
+  | 'CONTESTADA'
+  | 'ERRO';
 
 export interface ResumoCobrancas {
   recebido: number;
+  /** Cartao aprovado cujo dinheiro ainda nao chegou. */
+  aLiberar: number;
   aReceber: number;
   aVencer: number;
   vencido: number;
@@ -104,7 +121,7 @@ export interface PreviaEmissao {
   problemas: { clienteId: number; nome: string; motivo: string }[];
 }
 
-export type StatusPagamento = 'CONFIRMADO' | 'EM_CONFERENCIA' | 'REJEITADO';
+export type StatusPagamento = 'CONFIRMADO' | 'EM_CONFERENCIA' | 'REJEITADO' | 'A_LIBERAR' | 'ESTORNADO';
 
 export interface Pagamento {
   id: number;
@@ -113,7 +130,7 @@ export interface Pagamento {
   mensalidadeId: number | null;
   valor: number;
   pagoEm: string;
-  origem: 'MANUAL' | 'PLANILHA';
+  origem: 'MANUAL' | 'PLANILHA' | 'ASAAS';
   status: StatusPagamento;
   documentoInformado: string | null;
   observacao: string | null;

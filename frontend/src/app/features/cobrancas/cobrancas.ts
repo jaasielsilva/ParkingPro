@@ -6,10 +6,11 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
 import { Subject, catchError, debounceTime, of, skip, startWith, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { situacaoCobranca } from '../../core/api/cobranca';
+import { situacaoAsaas, situacaoCobranca } from '../../core/api/cobranca';
 import { mensagemDeErro, mesAtual, nomeDoMes } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
 import { Empresa, Mensalidade, PreviaEmissao, ResumoCobrancas, SituacaoMensalidade } from '../../core/api/parking.models';
+import { PreviaAsaas, RecebimentoApi } from '../../core/api/recebimento.api';
 import { FeedbackService } from '../../core/feedback/feedback.service';
 import { TAMANHO_PAGINA } from '../../core/i18n/paginator-pt';
 import { Abas } from '../../shared/abas/abas';
@@ -27,6 +28,7 @@ const TODOS = 'todos';
 })
 export class Cobrancas implements OnInit {
   private readonly api = inject(ParkingApi);
+  private readonly recebimento = inject(RecebimentoApi);
   private readonly feedback = inject(FeedbackService);
   private readonly rota = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -58,9 +60,12 @@ export class Cobrancas implements OnInit {
   /** Totais do mes inteiro, calculados no servidor: nao dependem da pagina nem do filtro. */
   protected readonly totais = signal<ResumoCobrancas | null>(null);
   protected readonly previa = signal<PreviaEmissao | null>(null);
+  /** Mensalidades do mes que ainda nao foram para o Asaas; nula sem conta conectada ou sem nada a emitir. */
+  protected readonly noAsaas = signal<PreviaAsaas | null>(null);
   protected readonly ocupado = signal(false);
   protected readonly erro = signal('');
   protected readonly situacao = situacaoCobranca;
+  protected readonly situacaoAsaas = situacaoAsaas;
 
   ngOnInit(): void {
     this.aplicarEndereco(this.rota.snapshot.queryParamMap);
@@ -168,6 +173,29 @@ export class Cobrancas implements OnInit {
     });
   }
 
+  protected async emitirNoAsaas(p: PreviaAsaas): Promise<void> {
+    const total = p.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const ok = await this.feedback.confirmar({
+      titulo: `Emitir ${p.novas} cobrança(s) no Asaas?`,
+      mensagem:
+        p.ambiente === 'SANDBOX'
+          ? `Total de ${total}, no ambiente de testes: nenhum cliente é cobrado de verdade.`
+          : `Total de ${total}. São cobranças reais, e o Asaas cobra a tarifa dele quando cada uma é paga.`,
+      confirmar: 'Emitir',
+    });
+    if (!ok) return;
+    this.erro.set('');
+    this.ocupado.set(true);
+    this.recebimento.emitirMes(p.competencia).subscribe({
+      next: (r) => {
+        this.ocupado.set(false);
+        void this.feedback.sucesso(`${r.emitidas} cobrança(s) a caminho do Asaas`);
+        this.mudarMes(p.competencia);
+      },
+      error: (e) => this.falhou(e),
+    });
+  }
+
   protected nomeDaCompetencia(mes: string): string {
     return nomeDoMes(mes);
   }
@@ -180,10 +208,16 @@ export class Cobrancas implements OnInit {
 
   private carregarTotais(): void {
     this.totais.set(null);
+    this.noAsaas.set(null);
     if (this.todosOsMeses()) return;
     const mes = this.mes();
     this.api.resumoMensalidades(mes).subscribe({
       next: (r) => this.mes() === mes && this.totais.set(r),
+      error: () => undefined,
+    });
+    if (!this.isAdmin()) return;
+    this.recebimento.previa(mes).subscribe({
+      next: (p) => this.mes() === mes && this.noAsaas.set(p.ambiente && p.novas ? p : null),
       error: () => undefined,
     });
   }

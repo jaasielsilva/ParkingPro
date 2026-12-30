@@ -41,12 +41,14 @@ describe('Central de configuracoes', () => {
       '/configuracoes/equipe',
       '/configuracoes/acessos',
       '/configuracoes/revisao-acessos',
+      '/configuracoes/recebimento',
       '/configuracoes/auditoria',
       '/configuracoes/whatsapp',
     ]);
     expect([...el.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
       'Minha conta',
       'Pessoas e acesso',
+      'Cobrança',
       'Segurança e registros',
       'Canais',
     ]);

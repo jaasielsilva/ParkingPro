@@ -82,6 +82,14 @@ public class Mensalidade extends TenantScopedEntity {
         this.pagoEm = pagoEm;
     }
 
+    /** O pagamento que a quitava foi devolvido: volta a dever. */
+    public void reabrir() {
+        if (status == StatusMensalidade.PAGA) {
+            this.status = StatusMensalidade.ABERTA;
+            this.pagoEm = null;
+        }
+    }
+
     public boolean vencida(LocalDate hoje) {
         return status == StatusMensalidade.ABERTA && vencimento.isBefore(hoje);
     }
