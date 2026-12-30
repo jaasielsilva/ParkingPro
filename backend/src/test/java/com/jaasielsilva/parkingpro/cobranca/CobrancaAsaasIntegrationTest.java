@@ -23,6 +23,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -38,6 +39,7 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
     @DynamicPropertySource
     static void propriedades(DynamicPropertyRegistry r) {
         r.add("app.asaas.sandbox-url", ASAAS::url);
+        r.add("app.asaas.producao-url", ASAAS::url);
         r.add("app.base-url", () -> "https://parking.exemplo.com");
     }
 
@@ -498,6 +500,12 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         s.estornar(s.conta.admin).andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("Saldo insuficiente para o estorno."));
         assertThat(s.cobranca().path("status").asString()).isEqualTo("RECEBIDA");
         ASAAS.recusar = null;
+        // No ambiente de testes nao vai contato real: quem testa preenche o cliente de teste no painel do Asaas.
+        s.estornar(s.conta.admin).andExpect(status().isConflict()).andExpect(jsonPath("$.message", containsString("celular válido")));
+        assertThat(s.cobranca().path("status").asText()).isEqualTo("RECEBIDA");
+        ObjectNode pagador = ASAAS.clientes.get(ASAAS.cobrancas.get(id).path("customer").asText());
+        assertThat(pagador.has("mobilePhone")).isFalse();
+        pagador.put("mobilePhone", "11900000000").put("email", "teste@teste.com");
         s.estornar(s.conta.admin).andExpect(status().isOk()).andExpect(jsonPath("$.linkEstorno").value("https://sandbox.asaas.com/estorno/1"));
         // Enquanto o pagador nao informa a conta dele, nada muda.
         s.avisar("PAYMENT_UPDATED", id);
@@ -506,6 +514,40 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         ASAAS.cobrancas.get(id).putArray("refunds");
         s.avisar("PAYMENT_REFUND_DENIED", id);
         assertThat(s.cobranca().path("status").asString()).isEqualTo("RECEBIDA");
+    }
+
+    @Test
+    void estornoDeBoletoNaContaRealEnviaCelularEEmailSoNessaHoraEAvisaQuandoFalta() throws Exception {
+        Cena s = new Cena();
+        String id = s.emitida();
+        jdbc.update("UPDATE conta_recebimento SET ambiente = 'PRODUCAO' WHERE tenant_id = ?", s.conta.tenant);
+        ASAAS.situacao(id, "RECEIVED", "BOLETO");
+        s.avisar("PAYMENT_RECEIVED", id);
+        ObjectNode pagador = ASAAS.clientes.get(ASAAS.cobrancas.get(id).path("customer").asText());
+
+        // Telefone fixo e sem e-mail: avisa o que falta, sem chamar o Asaas e sem mudar a cobranca.
+        jdbc.update("UPDATE cliente SET telefone = '(11) 3888-7777', email = NULL WHERE id = ?", s.cliente);
+        s.estornar(s.conta.admin).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("um celular com DDD e o e-mail")));
+        assertThat(s.cobranca().path("status").asText()).isEqualTo("RECEBIDA");
+        assertThat(pagador.has("mobilePhone") || pagador.has("email")).isFalse();
+
+        jdbc.update("UPDATE cliente SET telefone = '+55 (11) 98888-7777', email = 'maria@teste.com' WHERE id = ?", s.cliente);
+        // Codigo errado: o contato nao sai.
+        chamar(post("/api/v1/cobrancas/" + s.cobranca().path("id").asLong() + "/estornar"), s.conta.admin,
+                "{\"motivo\":\"x\",\"codigo\":\"000000\"}").andExpect(status().isBadRequest());
+        assertThat(pagador.has("mobilePhone")).isFalse();
+
+        s.estornar(s.conta.admin).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ESTORNANDO"))
+                .andExpect(jsonPath("$.linkEstorno").value("https://sandbox.asaas.com/estorno/1"));
+        assertThat(pagador.path("mobilePhone").asText()).isEqualTo("11988887777");
+        assertThat(pagador.path("email").asText()).isEqualTo("maria@teste.com");
+        assertThat(pagador.path("notificationDisabled").asBoolean()).isTrue();
+        // A auditoria diz que campos sairam, nunca o valor.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM evento_auditoria WHERE tenant_id = ? AND detalhe LIKE '%enviados ao Asaas: telefone, email%'",
+                Integer.class, s.conta.tenant)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM evento_auditoria WHERE tenant_id = ? AND (detalhe LIKE '%98888%' OR detalhe LIKE '%maria@%')",
+                Integer.class, s.conta.tenant)).isZero();
     }
 
     @Test

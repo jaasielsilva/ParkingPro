@@ -113,7 +113,7 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 - **Emissão** (`ADMIN`): uma a uma, na tela da cobrança, ou do mês inteiro, em Cobranças. Vai para uma fila no banco; `CobrancaWorker` cria no Asaas, procurando antes pela referência. No ambiente de testes vão nome e CPF fictícios.
 - **Situação:** webhook autenticado por token (só o hash fica no banco) mais conferência periódica. O aviso nunca dá baixa: a situação é sempre consultada na API.
 - **Dinheiro:** baixa por `PagamentoService.receberDoAsaas`. Valor diferente ou mensalidade já paga vai para conferência. Cartão fica "a liberar" até o dinheiro chegar. Baixa manual ou cancelamento encerra a cobrança no Asaas.
-- **Estorno** total (`ADMIN`, com motivo e código das duas etapas); a mensalidade volta a ficar em aberto.
+- **Estorno** total (`ADMIN`, com motivo e código das duas etapas); a mensalidade volta a ficar em aberto. Boleto exige celular e e-mail do cliente, enviados ao Asaas só nessa hora (fora do ambiente de testes), e um link em que o pagador informa a conta.
 - Detalhes no ADR 0011.
 
 ### 4.3c Sino de notificações
@@ -357,7 +357,7 @@ O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a decifrar JWE
 **Produto/funcional**
 - **Asaas só no ambiente de testes:** nenhuma cobrança real sai ainda. Fora dele, a baixa depende da planilha ou de alguém.
 - Sem pagamento parcial (aceitar uma diferença quita a mensalidade inteira). Estorno só total e só do que foi pago pelo Asaas; estorno parcial feito no painel do Asaas gera apenas um aviso.
-- Os arquivos dos titulares (LGPD) ainda não listam o cadastro criado no Asaas. No ambiente de testes ele é fictício; é preciso incluir antes da produção.
+- Os arquivos dos titulares (LGPD) ainda não listam o cadastro criado no Asaas, e a eliminação de contatos não apaga o celular e o e-mail enviados a ele no estorno de boleto. No ambiente de testes ele é fictício; é preciso incluir antes da produção.
 - Papéis fixos, sem permissão por estacionamento.
 - O operador vê o valor da mensalidade e se o cliente está em dia, mas não o total em aberto, e não busca clientes por CPF/CNPJ (por tentativas ele descobriria os dígitos mascarados).
 - **Auditoria:** nada é apagado e não há prazo de guarda definido.
@@ -370,7 +370,7 @@ O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a decifrar JWE
 
 ## 13. O que NÃO foi verificado
 
-- **Asaas:** em 2026-12-30, com uma conta sandbox real, foram conferidos no navegador a conexão, a emissão, o Pix, o cancelamento e a baixa manual. **Falta com a conta real de testes:** pagamento, cartão, estorno e os avisos (webhook), que exigem endereço público com HTTPS; esses passaram só contra um servidor que imita a API. **Multa e juros** o sandbox não aplica.
+- **Asaas:** em 2026-12-30, com uma conta sandbox real, foram conferidos no navegador a conexão, a emissão, o Pix, o cancelamento e a baixa manual. Em produção, com a mesma conta sandbox, o pagamento de um boleto chegou pelo aviso (webhook) e deu baixa sozinho, e o estorno do boleto, confirmado no painel do sandbox, reabriu a mensalidade. **Falta com a conta real de testes:** o formulário em que o pagador informa a conta (deu erro interno no sandbox: 210017 e 435944), o cartão e o envio de celular e e-mail no estorno; esses passaram só contra um servidor que imita a API. **Multa e juros** o sandbox não aplica.
 - **Aplicativo autenticador real** (Google/Microsoft Authenticator no celular): o TOTP foi validado pelos vetores da RFC 6238 e por um gerador independente, não por um app real.
 - **E-mail real**: só Mailpit (SMTP de testes). Entregabilidade, SPF/DKIM/DMARC e provedores reais não foram testados.
 - **HTTPS no navegador**: validado com `curl` e certificado autoassinado; o navegador não foi usado nesse modo.
@@ -399,7 +399,7 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 
 ## 15. Próximos passos recomendados (ordem sugerida)
 
-1. **Asaas:** completar o ciclo com a conta sandbox: pagamento, cartão, estorno e avisos (§13). Depois, produção em uma unidade, com a conta própria (ADR 0011, Consequências). Multa de 2% e juros de 1% ao mês só se estiverem no contrato.
+1. **Asaas:** testar o cartão com a conta sandbox (§13). Depois, produção em uma unidade, com a conta própria (ADR 0011, Consequências). Multa de 2% e juros de 1% ao mês só se estiverem no contrato.
 2. Configurar o backup cifrado fora do servidor e provar a restauração (`deploy/vps/README.md`).
 3. Acompanhar a correção do `jjwt` (CVE-2026-142242) antes de 2027-03-31 (§11) e manter o Spring Boot 4 atualizado.
 4. Definir retenção de clientes inativos, de conversas do WhatsApp e da auditoria.

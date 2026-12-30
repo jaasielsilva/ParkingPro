@@ -97,10 +97,17 @@ final class AsaasFalso {
             case "wallets" -> lista(JSON.createObjectNode().put("id", carteira));
             case "myAccount" -> JSON.createObjectNode().put("companyName", "Empresa de Teste").put("email", "conta@teste.com");
             case "webhooks" -> webhooks(metodo, p, corpo);
-            case "customers" -> metodo.equals("GET") ? procurar(clientes, query) : guardar(clientes, "cus_", corpo);
+            case "customers" -> clientes(metodo, p, query, corpo);
             case "payments" -> cobrancas(metodo, p, query, corpo);
             default -> throw new Recusa(404, "rota");
         };
+    }
+
+    private JsonNode clientes(String metodo, String[] p, String query, JsonNode corpo) {
+        if (metodo.equals("PUT")) {
+            return exigir(clientes, p[2]).setAll((ObjectNode) corpo);
+        }
+        return metodo.equals("GET") ? procurar(clientes, query) : guardar(clientes, "cus_", corpo);
     }
 
     private JsonNode webhooks(String metodo, String[] p, JsonNode corpo) {
@@ -153,6 +160,14 @@ final class AsaasFalso {
                     throw new Recusa(400, recusar);
                 }
                 if (p.length == 5) {
+                    // Como o Asaas de verdade: confere um dado por vez.
+                    ObjectNode cliente = exigir(clientes, c.path("customer").asText());
+                    if (!cliente.has("mobilePhone")) {
+                        throw new Recusa(400, "Não é possível efetuar o estorno pois o seu cliente não possui um celular válido.");
+                    }
+                    if (!cliente.has("email")) {
+                        throw new Recusa(400, "Não é possível efetuar o estorno pois o seu cliente não possui um e-mail válido.");
+                    }
                     c.putArray("refunds").addObject().put("status", "AWAITING_CUSTOMER_EXTERNAL_AUTHORIZATION");
                     return JSON.createObjectNode().put("requestUrl", "https://sandbox.asaas.com/estorno/1");
                 }

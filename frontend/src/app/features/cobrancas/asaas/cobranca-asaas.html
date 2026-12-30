@@ -47,12 +47,21 @@
         </dl>
 
         @if (c.status === 'ESTORNANDO' && c.linkEstorno) {
-          <p class="pp-mt">
-            Boleto não tem devolução automática. Envie este link para quem pagou informar a conta que vai receber:
-            <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" (click)="copiar(c.linkEstorno, 'Link do estorno')">
-              <mat-icon>content_copy</mat-icon>Copiar link do estorno
-            </button>
-          </p>
+          <div class="link-estorno">
+            <label for="link-estorno">
+              Boleto não tem devolução automática. Envie este link para quem pagou: o Asaas pede a conta que vai receber, um
+              documento de identificação e o comprovante de pagamento.
+            </label>
+            <input id="link-estorno" class="pp-input" readonly [value]="c.linkEstorno" (focus)="$any($event.target).select()" />
+            <div class="pp-acoes">
+              <button type="button" class="pp-btn pp-btn--small" (click)="copiar(c.linkEstorno, 'Link do estorno')">
+                <mat-icon>content_copy</mat-icon>Copiar link do estorno
+              </button>
+              <a class="pp-btn pp-btn--ghost pp-btn--small" [href]="c.linkEstorno" target="_blank" rel="noopener noreferrer">
+                <mat-icon>open_in_new</mat-icon>Abrir link do estorno
+              </a>
+            </div>
+          </div>
         }
 
         <div class="pp-acoes">
@@ -126,6 +135,16 @@
               Devolve <strong>{{ c.valorPago | currency: 'BRL' }}</strong> para quem pagou. A tarifa do Asaas não volta, e a
               mensalidade fica em aberto de novo.
             </p>
+            @if (c.forma === 'BOLETO') {
+              <p class="hint">
+                @if (p.ambiente === 'SANDBOX') {
+                  Para estornar boleto, o Asaas exige celular e e-mail de quem pagou. No ambiente de testes não enviamos dados
+                  reais: antes, abra o cliente de teste no painel do Asaas e preencha os dois com contatos seus.
+                } @else {
+                  Para estornar boleto, o Asaas exige contato de quem pagou: vamos enviar o celular e o e-mail do cadastro do cliente.
+                }
+              </p>
+            }
             <div class="pp-form pp-mt">
               <label>
                 Motivo

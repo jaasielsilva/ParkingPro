@@ -1,8 +1,11 @@
 package com.jaasielsilva.parkingpro.cobranca;
 
+import com.jaasielsilva.parkingpro.atendimento.Telefone;
 import com.jaasielsilva.parkingpro.audit.AuditService;
 import com.jaasielsilva.parkingpro.audit.TipoEvento;
 import com.jaasielsilva.parkingpro.auth.mfa.MfaService;
+import com.jaasielsilva.parkingpro.cliente.Cliente;
+import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
 import com.jaasielsilva.parkingpro.cobranca.asaas.Ambiente;
 import com.jaasielsilva.parkingpro.cobranca.asaas.AsaasClient;
 import com.jaasielsilva.parkingpro.cobranca.asaas.AsaasClient.Acesso;
@@ -37,12 +40,17 @@ public class CobrancaService {
     public record Painel(boolean podeEmitir, Ambiente ambiente, Cobranca cobranca) {
     }
 
+    private record Contatos(String celular, String email) {
+    }
+
     /** Tempo para o Asaas mostrar o estorno pedido; depois disso, sem sinal dele, o pedido e dado como perdido. */
     private static final Duration ESPERA_ESTORNO = Duration.ofHours(1);
 
     private final CobrancaRepository cobrancas;
     private final ContaRecebimentoRepository contas;
     private final ContaRecebimentoService contaService;
+    private final ContaRecebimentoClienteRepository clientesNaConta;
+    private final ClienteRepository clientes;
     private final MensalidadeRepository mensalidades;
     private final SincronizadorCobranca sincronizador;
     private final CobrancaWorker worker;
@@ -52,11 +60,14 @@ public class CobrancaService {
     private final TransactionTemplate tx;
 
     public CobrancaService(CobrancaRepository cobrancas, ContaRecebimentoRepository contas, ContaRecebimentoService contaService,
-                           MensalidadeRepository mensalidades, SincronizadorCobranca sincronizador, CobrancaWorker worker,
-                           AsaasClient asaas, MfaService mfa, AuditService audit, PlatformTransactionManager tm) {
+                           ContaRecebimentoClienteRepository clientesNaConta, ClienteRepository clientes, MensalidadeRepository mensalidades,
+                           SincronizadorCobranca sincronizador, CobrancaWorker worker, AsaasClient asaas, MfaService mfa,
+                           AuditService audit, PlatformTransactionManager tm) {
         this.cobrancas = cobrancas;
         this.contas = contas;
         this.contaService = contaService;
+        this.clientesNaConta = clientesNaConta;
+        this.clientes = clientes;
         this.mensalidades = mensalidades;
         this.sincronizador = sincronizador;
         this.worker = worker;
@@ -167,8 +178,13 @@ public class CobrancaService {
      * nova consulta devolve a situacao real.
      */
     public Cobranca estornar(Long id, String motivo, String codigoMfa, AuthPrincipal user) {
-        exigir(id);
+        Cobranca antes = exigir(id);
+        antes.exigirEstornavel();
+        Contatos contatos = contatosParaEstorno(antes); // antes do codigo: cada codigo vale uma vez
         mfa.exigirCodigo(user.userId(), codigoMfa);
+        if (contatos != null) {
+            enviarContatos(antes, contatos, user);
+        }
         Cobranca c = tx.execute(s -> {
             Cobranca x = exigir(id);
             x.estornar(motivo.trim(), Instant.now().plus(ESPERA_ESTORNO));
@@ -191,6 +207,33 @@ public class CobrancaService {
             // Sem resposta nao da para saber se valeu: fica "estornando" e a conferencia periodica descobre.
         }
         return exigir(id);
+    }
+
+    /**
+     * No boleto, o Asaas so aceita o estorno de cliente com celular e e-mail. Vao so nesse momento, para compartilhar o minimo.
+     * No ambiente de testes nao sai dado real: nulo, e a tela explica como preencher o cliente de teste no painel do Asaas.
+     */
+    private Contatos contatosParaEstorno(Cobranca c) {
+        if (!"BOLETO".equals(c.getForma()) || contas.findById(c.getContaId()).orElseThrow().getAmbiente() == Ambiente.SANDBOX) {
+            return null;
+        }
+        Cliente cliente = clientes.findById(c.getClienteId()).orElseThrow();
+        String celular = Telefone.celular(cliente.getTelefone());
+        String email = cliente.getEmail();
+        if (celular == null || email == null) {
+            String falta = celular != null ? "o e-mail" : email != null ? "um celular com DDD" : "um celular com DDD e o e-mail";
+            throw BusinessException.conflict("Para estornar um boleto, o Asaas exige celular e e-mail de quem pagou. Preencha " + falta
+                    + " no cadastro do cliente e tente de novo");
+        }
+        return new Contatos(celular, email);
+    }
+
+    private void enviarContatos(Cobranca c, Contatos contatos, AuthPrincipal user) {
+        String noAsaas = clientesNaConta.findByContaIdAndClienteId(c.getContaId(), c.getClienteId())
+                .orElseThrow(() -> BusinessException.conflict("O cadastro deste cliente não foi encontrado no Asaas")).getAsaasId();
+        asaas.contatos(acesso(c), noAsaas, contatos.celular(), contatos.email());
+        tx.executeWithoutResult(s -> registrar(TipoEvento.COBRANCA_ESTORNO, user,
+                "cobranca=" + c.getId() + " enviados ao Asaas: telefone, email"));
     }
 
     private List<Mensalidade> aEmitir(YearMonth mes, ContaRecebimento conta) {

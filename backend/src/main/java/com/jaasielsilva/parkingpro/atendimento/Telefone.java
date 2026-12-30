@@ -35,6 +35,15 @@ public final class Telefone {
         return d.isEmpty() ? null : d;
     }
 
+    /** Celular brasileiro com DDD, sem o DDI ("11988887777"); null quando o numero nao e de celular. */
+    public static String celular(String valor) {
+        String d = digitos(valor);
+        if (d != null && d.length() == 13 && d.startsWith("55")) {
+            d = d.substring(2);
+        }
+        return d != null && d.matches("[1-9]\\d9\\d{8}") ? d : null;
+    }
+
     /**
      * Formas pelas quais o mesmo numero pode estar cadastrado: com/sem DDI 55 e com/sem o nono digito
      * (o WhatsApp antigo entrega celulares sem o 9).

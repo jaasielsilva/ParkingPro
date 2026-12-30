@@ -24,11 +24,12 @@ O gestor confere pagamento um a um. Com Pix, boleto e cartão emitidos por um pr
 - A baixa entra pelo `PagamentoService`, com `chave_externa = asaas:<número>`. Valor diferente ou mensalidade já paga vai para conferência. Multa e juros viram `ajuste`.
 - Cartão aprovado quita a mensalidade, mas o valor fica `A_LIBERAR` e só entra em "recebido" quando o dinheiro chega.
 - Baixa manual ou cancelamento da mensalidade encerra a cobrança no Asaas. Se o cliente pagar nesse meio-tempo, o segundo pagamento vai para conferência.
-- Estorno total, só `ADMIN`, com motivo e código das duas etapas. A mensalidade volta a ficar em aberto. No boleto, o Asaas gera um link para o pagador informar a conta.
+- Estorno total, só `ADMIN`, com motivo e código das duas etapas. A mensalidade volta a ficar em aberto. No boleto, o Asaas gera um link em que o pagador informa a conta e anexa documento e comprovante de pagamento.
+- **O Asaas só estorna boleto de cliente com celular e e-mail** (não está na documentação deles; visto no teste real). Os dois saem do cadastro só nesse momento, para compartilhar o mínimo; faltando um, a tela avisa antes de pedir o estorno. A auditoria registra que foram enviados, sem os valores. No ambiente de testes não vão: quem testa preenche o cliente de teste no painel do Asaas.
 
 ## Consequências
 - Perder `ASAAS_ENCRYPTION_KEY` obriga cada conta a colar a chave de novo. Para trocar sem parar, use `ASAAS_ENCRYPTION_KEY_ANTERIOR`.
 - Estorno parcial feito no painel do Asaas só gera um aviso no sino; não é refletido no valor.
 - Pagamento que veio do Asaas não pode ser "rejeitado" na conferência: o dinheiro entrou. Aceita-se ou estorna-se.
 - O ambiente de testes não aplica multa e juros: isso só será conferido com uma cobrança real.
-- Antes de liberar produção: rever a política de privacidade (nome e CPF do cliente vão para o Asaas), a multa e os juros do contrato e a cópia da chave de cifra fora do servidor.
+- Antes de liberar produção: rever a política de privacidade (nome e CPF do cliente vão para o Asaas; no estorno de boleto, também celular e e-mail), a multa e os juros do contrato e a cópia da chave de cifra fora do servidor. A eliminação de contatos (LGPD) precisa alcançar também o celular e o e-mail enviados ao Asaas.

@@ -36,11 +36,11 @@ class WahaClientTest {
     void sessaoLeStatusENumeroConectadoEEnviaAChaveDeApi() {
         servidor.expect(requestTo(BASE + "/api/sessions/default")).andExpect(method(HttpMethod.GET))
                 .andExpect(header("X-Api-Key", "chave-x"))
-                .andRespond(withSuccess("{\"name\":\"default\",\"status\":\"WORKING\",\"me\":{\"id\":\"5511958684903@c.us\",\"pushName\":\"X\"}}",
+                .andRespond(withSuccess("{\"name\":\"default\",\"status\":\"WORKING\",\"me\":{\"id\":\"5511912345678@c.us\",\"pushName\":\"X\"}}",
                         MediaType.APPLICATION_JSON));
         var s = client.sessao("default").orElseThrow();
         assertThat(s.status()).isEqualTo("WORKING");
-        assertThat(s.numero()).isEqualTo("5511958684903");
+        assertThat(s.numero()).isEqualTo("5511912345678");
         servidor.verify();
     }
 

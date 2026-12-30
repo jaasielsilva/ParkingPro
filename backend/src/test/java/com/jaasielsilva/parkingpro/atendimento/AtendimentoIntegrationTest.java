@@ -456,8 +456,8 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
         conexao(a, "GET", "").andExpect(jsonPath("$.estado").value("AGUARDANDO_QR"));
         conexao(a, "GET", "/qr").andExpect(status().isOk()).andExpect(jsonPath("$.imagem").value("data:image/png;base64,QUJD"));
 
-        when(waha.sessao(sessao)).thenReturn(java.util.Optional.of(new WahaClient.Sessao("WORKING", "5511958684903", sessao)));
-        conexao(a, "GET", "").andExpect(jsonPath("$.estado").value("CONECTADO")).andExpect(jsonPath("$.numero").value("5511958684903"));
+        when(waha.sessao(sessao)).thenReturn(java.util.Optional.of(new WahaClient.Sessao("WORKING", "5511912345678", sessao)));
+        conexao(a, "GET", "").andExpect(jsonPath("$.estado").value("CONECTADO")).andExpect(jsonPath("$.numero").value("5511912345678"));
     }
 
     @Test
@@ -469,7 +469,7 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
         configurar(a, "waha", sa, false, null).andExpect(status().isOk());
         configurar(b, "waha", sb, false, null).andExpect(status().isOk());
 
-        when(waha.sessao(sa)).thenReturn(java.util.Optional.of(new WahaClient.Sessao("WORKING", "5511958684903", sa)));
+        when(waha.sessao(sa)).thenReturn(java.util.Optional.of(new WahaClient.Sessao("WORKING", "5511912345678", sa)));
         conexao(a, "POST", "/conectar").andExpect(status().isConflict());
         verify(waha, org.mockito.Mockito.never()).criarSessao(any(), any(), any());
 

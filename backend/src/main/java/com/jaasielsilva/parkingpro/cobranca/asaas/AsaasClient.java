@@ -147,6 +147,11 @@ public class AsaasClient {
                 "externalReference", referencia, "notificationDisabled", true)));
     }
 
+    /** Celular e e-mail do pagador: o Asaas so estorna boleto de cliente com os dois. Os avisos continuam desligados. */
+    public void contatos(Acesso a, String cliente, String celular, String email) {
+        chamar(a, HttpMethod.PUT, "/customers/{id}", Map.of("mobilePhone", celular, "email", email, "notificationDisabled", true), cliente);
+    }
+
     // ---------- cobrancas ----------
 
     public Optional<Dados> cobrancaPorReferencia(Acesso a, String referencia) {
