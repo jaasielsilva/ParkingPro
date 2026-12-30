@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,7 +21,15 @@ public interface PagamentoRepository extends TenantScopedRepository<Pagamento> {
 
     List<Pagamento> findTop4ByStatusOrderByPagoEmDescIdDesc(StatusPagamento status);
 
-    Optional<Pagamento> findFirstByMensalidadeIdAndStatusOrderByIdDesc(Long mensalidadeId, StatusPagamento status);
+    Optional<Pagamento> findFirstByMensalidadeIdAndStatusInOrderByIdDesc(Long mensalidadeId, Collection<StatusPagamento> status);
+
+    Optional<Pagamento> findByChaveExterna(String chaveExterna);
+
+    /** Cartao aprovado, dinheiro ainda nao disponivel, das cobrancas de uma competencia. */
+    @Query("select coalesce(sum(p.valor), 0) from Pagamento p "
+            + "where p.status = com.jaasielsilva.parkingpro.pagamento.StatusPagamento.A_LIBERAR "
+            + "and p.mensalidadeId in (select m.id from Mensalidade m where m.competencia = :competencia)")
+    BigDecimal somaALiberar(@Param("competencia") LocalDate competencia);
 
     long countByStatus(StatusPagamento status);
 

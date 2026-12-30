@@ -55,6 +55,16 @@ public final class CatalogoEventos {
         por(Modulo.ESTACIONAMENTOS, TipoEvento.VAGA_RESTAURADA, "Vaga restaurada");
         por(Modulo.COBRANCAS, TipoEvento.MENSALIDADES_GERADAS, "Cobranças do mês emitidas");
         por(Modulo.COBRANCAS, TipoEvento.MENSALIDADE_CANCELADA, "Cobrança cancelada");
+        por(Modulo.COBRANCAS, TipoEvento.ASAAS_CONTA_CONECTADA, "Conta do Asaas conectada");
+        por(Modulo.COBRANCAS, TipoEvento.ASAAS_CONTA_ALTERADA, "Opções da conta do Asaas alteradas");
+        por(Modulo.COBRANCAS, TipoEvento.ASAAS_CONTA_DESCONECTADA, "Conta do Asaas desconectada");
+        por(Modulo.COBRANCAS, TipoEvento.ASAAS_CHAVE_RECUSADA, "Chave recusada pelo Asaas");
+        por(Modulo.COBRANCAS, TipoEvento.ASAAS_AVISO_REJEITADO, "Aviso do Asaas recusado (autenticação)");
+        por(Modulo.COBRANCAS, TipoEvento.COBRANCA_EMITIDA, "Cobrança emitida pelo Asaas");
+        por(Modulo.COBRANCAS, TipoEvento.COBRANCA_CANCELADA, "Cobrança do Asaas cancelada");
+        por(Modulo.COBRANCAS, TipoEvento.COBRANCA_SITUACAO, "Cobrança do Asaas mudou de situação");
+        por(Modulo.COBRANCAS, TipoEvento.COBRANCA_ESTORNO, "Estorno pedido ao Asaas");
+        por(Modulo.PAGAMENTOS, TipoEvento.PAGAMENTO_ASAAS, "Pagamento pelo Asaas");
         por(Modulo.PAGAMENTOS, TipoEvento.PAGAMENTO_BAIXA, "Baixa manual");
         por(Modulo.PAGAMENTOS, TipoEvento.PAGAMENTO_CONFERIDO, "Pagamento conferido");
         por(Modulo.PAGAMENTOS, TipoEvento.CONCILIACAO_IMPORTADA, "Planilha de pagamentos importada");

@@ -42,6 +42,18 @@ public enum TipoEvento {
     ATENDIMENTO_MENSAGEM_ENVIADA,
     ATENDIMENTO_PEDIDO_ALTERADO,
     COMPROVANTE_REENVIADO,
+    /** Cobranca pelo Asaas (ADR 0011). A chave, o token do aviso e os dados do pagador nunca entram. */
+    ASAAS_CONTA_CONECTADA,
+    ASAAS_CONTA_ALTERADA,
+    ASAAS_CONTA_DESCONECTADA,
+    ASAAS_CHAVE_RECUSADA,
+    ASAAS_AVISO_REJEITADO,
+    COBRANCA_EMITIDA,
+    COBRANCA_CANCELADA,
+    COBRANCA_SITUACAO,
+    COBRANCA_ESTORNO,
+    /** Baixa, liberacao ou estorno que veio do Asaas, sem usuario. */
+    PAGAMENTO_ASAAS,
     /** Cadastro de mensalista: registrar so o id e os NOMES dos campos alterados, nunca os valores. */
     CLIENTE_CADASTRADO,
     CLIENTE_ALTERADO,

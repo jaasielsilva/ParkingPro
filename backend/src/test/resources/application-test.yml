@@ -41,3 +41,9 @@ app:
     envio:
       # Sem varredura automatica: os testes conferem a outbox sem concorrer com o despachante.
       varredura-ms: 3600000
+  asaas:
+    encryption-key: YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
+    sandbox-url: http://localhost:1
+    producao-url: http://localhost:1
+    # Os testes chamam o worker na hora certa.
+    worker-automatico: false

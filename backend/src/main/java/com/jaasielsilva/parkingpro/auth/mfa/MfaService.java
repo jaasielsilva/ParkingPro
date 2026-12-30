@@ -102,6 +102,22 @@ public class MfaService {
         audit.sucesso(TipoEvento.MFA_DESABILITADO, u.getId(), u.getTenantId(), null);
     }
 
+    /** Segunda confirmacao de uma acao sensivel (chave do Asaas, estorno). Sem MFA ativo, a acao nao e permitida. */
+    @Transactional
+    public void exigirCodigo(Long userId, String code) {
+        String key = ThrottleService.userKey("mfa", userId);
+        throttle.assertNotBlocked(key);
+        Usuario u = load(userId);
+        if (!u.isMfaAtivo()) {
+            throw BusinessException.conflict("Ative a verificação em duas etapas em Minha conta para fazer isto");
+        }
+        if (!verifyCode(u, code)) {
+            throttle.hit(key, throttle.maxLoginPerEmail());
+            audit.falha(TipoEvento.MFA_FALHA, u.getId(), u.getTenantId(), null, "confirmacao de acao sensivel");
+            throw BusinessException.badRequest("Código inválido ou já usado. Espere o próximo código do aplicativo e tente de novo");
+        }
+    }
+
     /** Confere TOTP (com protecao contra replay) ou codigo de recuperacao (uso unico). Deve rodar numa transacao. */
     public boolean verifyCode(Usuario u, String code) {
         if (code == null || u.getMfaSegredo() == null) {

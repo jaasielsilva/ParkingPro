@@ -2,6 +2,9 @@ package com.jaasielsilva.parkingpro.mensalidade;
 
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.cobranca.Cobranca;
+import com.jaasielsilva.parkingpro.cobranca.CobrancaRepository;
+import com.jaasielsilva.parkingpro.cobranca.StatusCobranca;
 import com.jaasielsilva.parkingpro.empresa.Empresa;
 import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
@@ -40,10 +43,11 @@ public class MensalidadeController {
     /** Valor de "mes" que lista todas as competencias (ex.: tudo que esta vencido). */
     static final String TODOS_OS_MESES = "todos";
 
+    /** "cobranca": situacao da cobranca mais recente no Asaas; nulo se nunca foi emitida la. */
     public record MensalidadeResponse(Long id, Long empresaId, String empresaNome, Long clienteId, String clienteNome, String documento,
                                       String competencia, BigDecimal valor, LocalDate vencimento,
                                       StatusMensalidade status, boolean vencida, boolean podeReenviar,
-                                      String cancelamentoMotivo) {
+                                      String cancelamentoMotivo, StatusCobranca cobranca) {
     }
 
     public record CancelarRequest(@NotBlank(message = "Informe o motivo do cancelamento") @Size(max = 200) String motivo) {
@@ -53,13 +57,15 @@ public class MensalidadeController {
     private final MensalidadeRepository mensalidades;
     private final ClienteRepository clientes;
     private final EmpresaRepository empresas;
+    private final CobrancaRepository cobrancas;
 
     public MensalidadeController(MensalidadeService service, MensalidadeRepository mensalidades, ClienteRepository clientes,
-                                 EmpresaRepository empresas) {
+                                 EmpresaRepository empresas, CobrancaRepository cobrancas) {
         this.service = service;
         this.mensalidades = mensalidades;
         this.clientes = clientes;
         this.empresas = empresas;
+        this.cobrancas = cobrancas;
     }
 
     /** Pagina as cobrancas da competencia (yyyy-MM; padrao: mes atual; "todos" = qualquer mes). */
@@ -132,6 +138,8 @@ public class MensalidadeController {
                 .stream().collect(Collectors.toMap(Cliente::getId, Function.identity()));
         Map<Long, String> unidades = empresas.findByIdIn(lista.stream().map(Mensalidade::getEmpresaId).distinct().toList())
                 .stream().collect(Collectors.toMap(Empresa::getId, Empresa::getNome));
+        Map<Long, StatusCobranca> noAsaas = cobrancas.findByMensalidadeIdInOrderByIdAsc(lista.stream().map(Mensalidade::getId).toList())
+                .stream().collect(Collectors.toMap(Cobranca::getMensalidadeId, Cobranca::getStatus, (antiga, nova) -> nova));
         LocalDate hoje = Fuso.hoje();
         return lista.stream().map(m -> {
             Cliente c = porId.get(m.getClienteId());
@@ -139,7 +147,7 @@ public class MensalidadeController {
                     c == null ? null : c.getNome(), c == null ? null : Documento.mascarar(c.getDocumento()),
                     YearMonth.from(m.getCompetencia()).toString(), m.getValor(), m.getVencimento(), m.getStatus(),
                     m.vencida(hoje), m.getStatus() == StatusMensalidade.PAGA && c != null && c.getEmail() != null,
-                    m.getCancelamentoMotivo());
+                    m.getCancelamentoMotivo(), noAsaas.get(m.getId()));
         }).toList();
     }
 }

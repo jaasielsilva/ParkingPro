@@ -131,10 +131,22 @@
                       >
                         {{ diferenca() ? 'Aceitar diferença' : 'Confirmar' }}
                       </button>
-                      <button class="pp-btn pp-btn--perigo" type="button" [disabled]="enviando()" (click)="rejeitar(p)">
-                        Rejeitar
-                      </button>
+                      @if (p.origem !== 'ASAAS') {
+                        <button class="pp-btn pp-btn--perigo" type="button" [disabled]="enviando()" (click)="rejeitar(p)">
+                          Rejeitar
+                        </button>
+                      }
                     </div>
+                    @if (p.origem === 'ASAAS') {
+                      <p class="hint pp-m0">
+                        Este dinheiro já está na sua conta do Asaas. Para devolver, peça o estorno na
+                        @if (p.mensalidadeId) {
+                          <a class="pp-link" [routerLink]="['/cobrancas', p.mensalidadeId]">cobrança</a>.
+                        } @else {
+                          cobrança do cliente.
+                        }
+                      </p>
+                    }
                   </div>
                 </td>
               </tr>

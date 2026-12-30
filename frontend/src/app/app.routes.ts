@@ -141,6 +141,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/configuracoes/auditoria/auditoria').then((m) => m.Auditoria),
       },
       {
+        path: 'configuracoes/recebimento',
+        title: 'Recebimento',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/recebimento/recebimento').then((m) => m.RecebimentoPage),
+      },
+      {
         path: 'configuracoes/whatsapp',
         title: 'WhatsApp',
         canActivate: admin,

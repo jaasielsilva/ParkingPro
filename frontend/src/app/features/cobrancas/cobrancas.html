@@ -48,10 +48,24 @@
   </section>
 }
 
+@if (noAsaas(); as p) {
+  <section class="pp-aviso" aria-label="Emissão no Asaas">
+    <mat-icon aria-hidden="true">account_balance</mat-icon>
+    <div>
+      <strong>{{ p.novas }} {{ p.novas === 1 ? 'cobrança ainda não está' : 'cobranças ainda não estão' }} no Asaas</strong><br />
+      Total de {{ p.total | currency: 'BRL' }}. {{ p.ambiente === 'SANDBOX' ? 'Ambiente de testes.' : '' }}
+    </div>
+    <button type="button" class="pp-btn pp-btn--small" [disabled]="ocupado()" (click)="emitirNoAsaas(p)">Emitir no Asaas</button>
+  </section>
+}
+
 @if (totais(); as t) {
   <section class="pp-grid pp-grid--4" aria-label="Totais do mês">
     <div class="pp-card pp-kpi pp-kpi--ok">
       <span class="hint">Recebido destas cobranças</span><strong>{{ t.recebido | currency: 'BRL' }}</strong>
+      @if (t.aLiberar) {
+        <span class="hint">+ {{ t.aLiberar | currency: 'BRL' }} do cartão, a liberar</span>
+      }
     </div>
     <div class="pp-card pp-kpi">
       <span class="hint">A vencer</span><strong>{{ t.aVencer | currency: 'BRL' }}</strong>
@@ -122,7 +136,12 @@
             <td data-label="Vencimento">{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
             <td data-label="Valor" class="num">{{ m.valor | currency: 'BRL' }}</td>
             <td data-label="Situação">
-              <span [class]="situacao(m).classe">{{ situacao(m).rotulo }}</span>
+              <div>
+                <span [class]="situacao(m).classe">{{ situacao(m).rotulo }}</span>
+                @if (m.cobranca && m.status === 'ABERTA') {
+                  <br /><span class="hint">Asaas: {{ situacaoAsaas(m.cobranca).rotulo }}</span>
+                }
+              </div>
             </td>
           </tr>
         } @empty {

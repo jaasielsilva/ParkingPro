@@ -4,7 +4,7 @@
 |---|---|
 | **Projeto** | ParkingPro — Gestão Inteligente de Estacionamentos (sobre a casca genérica) |
 | **Data de referência** | 2026-12-30 |
-| **Versão do documento** | 2.1 |
+| **Versão do documento** | 2.2 |
 | **Referência no código** | branch `main` |
 | **Escopo** | Backend (Spring Boot), frontend (Angular), banco (SQL Server), infraestrutura (Docker/CI) e segurança |
 
@@ -16,15 +16,15 @@
 
 O ParkingPro controla mensalistas de vários estacionamentos: emite as cobranças do mês, importa a planilha de pagamentos, dá baixa no que reconhece e deixa o resto para conferência. Foi construído sobre uma casca com autenticação, multi-tenancy, auditoria, banco com permissões mínimas, Docker e CI com varredura de vulnerabilidades.
 
-Esta entrega acrescenta três papéis, equipe por convite, proteção contra baixa dupla no banco, cobranças com prévia e cancelamento, relatórios no servidor, recursos de LGPD, sino de notificações e telas reorganizadas em sete itens de menu (ADR 0008). Em seguida vieram a auditoria de todos os módulos com tela própria, a exclusão lógica de cadastros (ADR 0009), a matriz e a revisão de acesso (ADR 0010) e a central de Configurações.
+Esta entrega acrescenta três papéis, equipe por convite, proteção contra baixa dupla no banco, cobranças com prévia e cancelamento, relatórios no servidor, recursos de LGPD, sino de notificações e telas reorganizadas em sete itens de menu (ADR 0008). Em seguida vieram a auditoria de todos os módulos com tela própria, a exclusão lógica de cadastros (ADR 0009), a matriz e a revisão de acesso (ADR 0010) e a central de Configurações. A entrega mais recente conecta o Asaas, só no ambiente de testes (ADR 0011).
 
 | Indicador | Situação |
 |---|---|
-| Testes do backend | 226 testes (118 unitários e 108 de integração), todos passando |
-| Testes do frontend | 105 testes, todos passando |
-| Scripts SQL | `000` a `020`. `016` e `017` alteram dados existentes: leia o §7 antes de aplicar |
+| Testes do backend | 258 testes (128 unitários e 130 de integração), todos passando |
+| Testes do frontend | 116 testes, todos passando |
+| Scripts SQL | `000` a `021`. `016` e `017` alteram dados existentes: leia o §7 antes de aplicar |
 | Varredura de vulnerabilidades | Trivy e `npm audit` na esteira; 3 exceções aceitas até 2027-03-31 (§11) |
-| Cobrança por provedor (Asaas) | **Não existe.** É a próxima etapa (§15) |
+| Cobrança por provedor (Asaas) | **Só ambiente de testes** (§4.3d). Conferida em parte com uma conta sandbox real (§13) |
 | O que depende do ambiente | HTTPS real, segredos em cofre, SMTP, cópia externa do backup: `docs/product/launch-checklist.md` |
 
 ---
@@ -108,9 +108,17 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 - **LGPD** (`ADMIN`, na ficha do cliente): exportar os dados do titular (JSON) e eliminar contatos. A eliminação apaga placa, telefone, e-mail, as conversas do WhatsApp (mensagens, pedidos e envios) e os e-mails da fila para o cliente, inativa o cadastro e libera a vaga; nome, documento e histórico ficam pela guarda fiscal. É recusada se houver cobrança em aberto.
 - **Relatórios:** CSV de cobranças e de pagamentos do mês, gerado no servidor com documento completo. Células que o Excel leria como fórmula são neutralizadas e cada exportação é auditada.
 
+### 4.3d Cobrança pelo Asaas (só ambiente de testes)
+- **Conexão** (`ADMIN`, Configurações › Recebimento): a chave é colada com um código das duas etapas, guardada cifrada (AES-256-GCM, presa ao tenant) e nunca devolvida. Chave de produção é recusada enquanto `ASAAS_PRODUCAO_LIBERADA=false`.
+- **Emissão** (`ADMIN`): uma a uma, na tela da cobrança, ou do mês inteiro, em Cobranças. Vai para uma fila no banco; `CobrancaWorker` cria no Asaas, procurando antes pela referência. No ambiente de testes vão nome e CPF fictícios.
+- **Situação:** webhook autenticado por token (só o hash fica no banco) mais conferência periódica. O aviso nunca dá baixa: a situação é sempre consultada na API.
+- **Dinheiro:** baixa por `PagamentoService.receberDoAsaas`. Valor diferente ou mensalidade já paga vai para conferência. Cartão fica "a liberar" até o dinheiro chegar. Baixa manual ou cancelamento encerra a cobrança no Asaas.
+- **Estorno** total (`ADMIN`, com motivo e código das duas etapas); a mensalidade volta a ficar em aberto.
+- Detalhes no ADR 0011.
+
 ### 4.3c Sino de notificações
 - Cada pessoa tem a sua cópia do aviso, que expira em 7 dias. O texto não leva dado pessoal.
-- Avisos: pagamentos para conferir após importar a planilha (`ADMIN` e `FINANCEIRO`, menos quem importou), novo pedido no atendimento (todos) e cobranças vencidas ontem (`ADMIN` e `FINANCEIRO`, todo dia às 8h de Brasília). Administradores recebem lembrete quando a revisão de acessos vence (no máximo um por semana).
+- Avisos: pagamentos para conferir após importar a planilha (`ADMIN` e `FINANCEIRO`, menos quem importou), novo pedido no atendimento (todos) e cobranças vencidas ontem (`ADMIN` e `FINANCEIRO`, todo dia às 8h de Brasília). Administradores recebem lembrete quando a revisão de acessos vence (no máximo um por semana). O Asaas avisa chave recusada, avisos pausados, pagamento em dobro, contestação no cartão e estorno não concluído.
 - A tela consulta a cada 30 s, só com a aba visível (sem websocket).
 
 ### 4.4 Auditoria
@@ -154,12 +162,13 @@ Toda ação que altera dados gera um evento em `evento_auditoria` (só INSERT pe
 | 3 | **Token fora do alcance do JavaScript** | Access token só em memória; refresh em cookie `HttpOnly; SameSite=Strict` | Teste manual no navegador: `localStorage` só tem `app.theme`, `sessionStorage` vazio, `document.cookie` vazio; sessão restaurada após recarregar; teste unitário confirma ausência de storage |
 | 4 | **Recuperação de senha, e-mail verificado, MFA, cadastro controlável** | Ver §4.1 | `cadastroExigeVerificacaoDeEmail…`, `esqueciASenha…` (incl. e-mail inexistente = resposta idêntica, sem envio), `mfaLoginExige…`, `tokenMfaNaoAbreRotasProtegidas`, `codigoDeRecuperacaoFuncionaUmaUnicaVez`, `desativarMfaExigeSenhaECodigo`, `RegistrationDisabledIntegrationTest`; TOTP validado contra os vetores da RFC 6238 (`TotpServiceTest`) |
 | 5 | **HTTPS e HSTS** | Override `docker-compose.https.yml`: nginx com TLS 1.2/1.3, redirecionamento HTTP→HTTPS, `Strict-Transport-Security` (2 anos), cookie `Secure` | Verificado com `curl` (cabeçalho HSTS, `Set-Cookie … Secure; HttpOnly; SameSite=Strict`, redirecionamento 301) usando certificado autoassinado |
-| 6 | **Banco com menor privilégio** | A aplicação usa `app_runtime` (`db_datareader` + `db_datawriter`, sem DDL); `DENY UPDATE/DELETE` na auditoria, `DENY DELETE` em `pagamento`, `mensalidade`, `cliente`, `empresa`, `vaga`, `usuario` e nas tabelas da revisão de acessos e `DENY` de escrita em `schema_version`. O `sa` só roda o `apply.sh` | Verificado com `sqlcmd` como `app_runtime`: `DELETE/UPDATE` na auditoria, `UPDATE` em `schema_version`, `CREATE TABLE`, `DROP TABLE` → todos negados; leitura funciona; a aplicação sobe e opera nesse usuário. O `DENY DELETE` de `pagamento` e `mensalidade` é posterior a essa verificação |
+| 6 | **Banco com menor privilégio** | A aplicação usa `app_runtime` (`db_datareader` + `db_datawriter`, sem DDL); `DENY UPDATE/DELETE` na auditoria, `DENY DELETE` em `pagamento`, `mensalidade`, `cliente`, `empresa`, `vaga`, `usuario` nas tabelas da revisão de acessos, em `cobranca` e `conta_recebimento`, e `DENY` de escrita em `schema_version`. O `sa` só roda o `apply.sh` | Verificado com `sqlcmd` como `app_runtime`: `DELETE/UPDATE` na auditoria, `UPDATE` em `schema_version`, `CREATE TABLE`, `DROP TABLE` → todos negados; leitura funciona; a aplicação sobe e opera nesse usuário. O `DENY DELETE` de `pagamento` e `mensalidade` é posterior a essa verificação |
 | 7 | **Auditoria** | Ver §4.4 | `auditoriaRegistraFalhasDeLoginComEmailEIpMasSemSenha`, `areaAdminEAuditoriaSoParaAdminESoDoProprioTenant` |
 | 8 | **Varredura de dependências** | Trivy no JAR (todas as bibliotecas, inclusive transitivas) e nas imagens + `npm audit` no CI e toda segunda-feira; Dependabot semanal | Execução local (§11) |
 | 9 | **Multi-tenancy e posse** | `@TenantId` + `TenantScopedRepository`; cadastro cria tenant independente; consultas da equipe levam o tenant do administrador | `outraContaNaoAlcancaCobrancaClienteRelatorioNemEquipe` e testes de isolamento do atendimento |
 | 10 | **Papéis** | Ver §4.2 | `operadorNaoVeDinheiroEFinanceiroNaoAdministra`, `conviteCriaSenhaPeloLinkEMudarOPapelEncerraASessao` |
 | 11 | **Integridade dos pagamentos** | Ver §4.3b | `duasConferenciasSimultaneasDoMesmoPagamentoSoUmaPassa`, `bancoRecusaSegundoPagamentoConfirmadoDaMesmaCobrancaEChaveRepetida`, `conferenciaExigeMotivoParaDiferenca…` |
+| 12 | **Asaas** | Chave cifrada e presa ao tenant, duas etapas para conectar e estornar, webhook com token e sem confiar no conteúdo (§4.3d) | `CofreDeChavesTest`, `CobrancaAsaasIntegrationTest` (`avisoSemTokenComTokenErradoOuDeOutraContaERecusado`, `doisCliquesEUmaRespostaPerdidaNaoCobramEmDobro`, `outraContaEOperadorNaoAlcancamACobranca`…) |
 
 ### Outros controles já ativos
 - **Senhas** em BCrypt; tokens (refresh, e-mail, recuperação, códigos do MFA) guardados só como **hash SHA-256**; segredo TOTP **criptografado** (AES-256-GCM) com chave fora do banco.
@@ -217,6 +226,7 @@ Scripts em `database/scripts/` (ver `database/README.md`):
 | 018 | `notificacao` (avisos do sino, um por usuário) |
 | 019 | Exclusão lógica em `cliente`, `empresa` e `vaga` (`excluido_em`, `excluido_por`, `exclusao_motivo`), unicidade só entre vigentes e índice da auditoria por tipo |
 | 020 | `revisao_acesso` e `revisao_acesso_item` (revisão periódica de acessos; uma aberta por conta) |
+| 021 | `conta_recebimento`, `conta_recebimento_cliente`, `cobranca`, `cobranca_evento`; `pagamento` aceita origem `ASAAS`, situações `A_LIBERAR` e `ESTORNADO`, e `criado_por` nulo (baixa automática) |
 
 **Antes de aplicar o `016`:** se uma mensalidade tiver mais de um pagamento confirmado, o primeiro fica e os outros voltam para a conferência (nada é apagado). O total recebido de meses passados pode diminuir até alguém resolver a fila.
 
@@ -250,6 +260,10 @@ Os scripts `009`, `016` e `017` alteram dados existentes: faça backup antes e v
 | `GET /mensalidades/previa?mes=`, `POST /mensalidades/gerar?mes=`, `POST /mensalidades/{id}/cancelar` | `ADMIN` | Prévia, emissão e cancelamento com motivo |
 | `GET /pagamentos?status=` (paginado), `GET /pagamentos/mensalidade/{mensalidadeId}` | `ADMIN`, `FINANCEIRO` | Recebimentos |
 | `POST /pagamentos/baixa`, `/comprovante`, `/conciliacao`, `/{id}/confirmar`, `/{id}/rejeitar` | `ADMIN`, `FINANCEIRO` | Baixa manual, reenvio do comprovante, planilha e conferência |
+| `GET /cobrancas/mensalidade/{mensalidadeId}`, `GET /cobrancas/{id}/pix`, `POST /cobrancas/{id}/atualizar` | `ADMIN`, `FINANCEIRO` | Cobrança no Asaas: situação, Pix e nova consulta |
+| `POST /cobrancas/mensalidade/{mensalidadeId}`, `GET /cobrancas/previa?mes=`, `POST /cobrancas/emitir?mes=`, `POST /cobrancas/{id}/tentar-de-novo`, `/cancelar`, `/estornar` | `ADMIN` | Emitir (uma ou o mês), repetir, cancelar e estornar |
+| `GET, PUT /recebimento/conta`, `PUT .../opcoes`, `POST .../verificar`, `POST .../desconectar` | `ADMIN` | Conta do Asaas |
+| `POST /cobrancas/webhook/asaas/{conta}` | pública (token no cabeçalho) | Avisos do Asaas |
 | `GET /relatorios/cobrancas.csv?mes=`, `/relatorios/pagamentos.csv?mes=` | `ADMIN`, `FINANCEIRO` | CSV do mês (auditado) |
 | `GET /relatorios/titular/{clienteId}` | `ADMIN` | Dados do titular em JSON (auditado) |
 | `GET /notificacoes`, `POST /notificacoes/lidas` (`{ids}`) | autenticado | Avisos não lidos do próprio usuário (até 50) e marcar como lidos |
@@ -274,14 +288,14 @@ Swagger só com `SWAGGER_ENABLED=true`.
 
 ## 9. Configuração (variáveis de ambiente)
 
-Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 32), `MFA_ENCRYPTION_KEY` (32 bytes base64). Demais (com padrões seguros): `APP_BASE_URL`, `REGISTRATION_ENABLED` (padrão **false** na aplicação), `COOKIE_SECURE` (padrão **true**), `JWT_ACCESS_MINUTES` (15), `REFRESH_DAYS` (7), `REFRESH_REUSE_GRACE_SECONDS` (10), `THROTTLE_*`, `FORWARD_HEADERS_STRATEGY`, `CORS_ALLOWED_ORIGINS`, `SWAGGER_ENABLED`, `SPRING_MAIL_*`, `MAIL_FROM`. No Docker: `APP_DB_USER`, `APP_DB_PASSWORD`, `DB_NAME`, `DB_TRUST_SERVER_CERT`. Detalhes comentados em `.env.example`.
+Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 32), `MFA_ENCRYPTION_KEY` (32 bytes base64). Demais (com padrões seguros): `APP_BASE_URL`, `REGISTRATION_ENABLED` (padrão **false** na aplicação), `COOKIE_SECURE` (padrão **true**), `JWT_ACCESS_MINUTES` (15), `REFRESH_DAYS` (7), `REFRESH_REUSE_GRACE_SECONDS` (10), `THROTTLE_*`, `FORWARD_HEADERS_STRATEGY`, `CORS_ALLOWED_ORIGINS`, `SWAGGER_ENABLED`, `SPRING_MAIL_*`, `MAIL_FROM`, `ASAAS_ENCRYPTION_KEY` (32 bytes base64; vazia desliga o Asaas), `ASAAS_ENCRYPTION_KEY_ANTERIOR`, `ASAAS_PRODUCAO_LIBERADA` (padrão **false**). No Docker: `APP_DB_USER`, `APP_DB_PASSWORD`, `DB_NAME`, `DB_TRUST_SERVER_CERT`. Detalhes comentados em `.env.example`.
 
 ---
 
 ## 10. Qualidade e verificações realizadas
 
 ### 10.1 Testes automatizados
-Resultado da última execução: backend 226 testes (118 unitários e 108 de integração), todos passando; frontend 105 testes, todos passando.
+Resultado da última execução: backend 258 testes (128 unitários e 130 de integração), todos passando; frontend 116 testes, todos passando.
 
 | Suíte | Cobre |
 |---|---|
@@ -289,6 +303,7 @@ Resultado da última execução: backend 226 testes (118 unitários e 108 de int
 | `AuthIntegrationTest`, `RegistrationDisabledIntegrationTest` | fluxos de conta e de negócio em SQL Server real (§5) |
 | `CobrancasIntegrationTest` | conferência com motivo, concorrência, índices únicos, prévia e cancelamento, filtros, máscara e ficha auditada, eliminação de contatos, papéis, isolamento entre contas, convite, vagas |
 | `PagamentoServiceTest`, `PlanilhaParserTest`, `CsvTest`, `DocumentoTest` | baixa e conciliação, leitura da planilha, CSV sem fórmulas, CPF/CNPJ |
+| `CofreDeChavesTest`, `AsaasClientTest`, `CobrancaAsaasIntegrationTest` | cifra da chave, tradução das respostas do Asaas e o ciclo completo contra um servidor HTTP que imita o Asaas: conexão, emissão sem duplicar, avisos, cartão, valor divergente, pagamento em dobro, cancelamento, estorno, contestação, isolamento |
 | `AuditoriaIntegrationTest`, `CatalogoEventosTest`, `ExclusaoLogicaIntegrationTest` | endpoint de alteração classificado, filtros e CSV da auditoria, acesso negado, excluir e restaurar, banco recusa apagar cadastro, isolamento |
 | `MatrizDeAcesso*Test`, `RevisaoAcesso*Test` | matriz contra a regra real de cada endpoint, documento em dia, ciclo da revisão, segundo revisor, isolamento, lembrete |
 | Notificações (`CobrancasVencidasJobTest`, `NotificacoesIntegrationTest`) | avisos por papel, leitura e isolamento |
@@ -345,8 +360,9 @@ O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a usar XSLT, v
 - O redirecionamento HTTP→HTTPS do override assume a porta 443 (produção); localmente acesse `https://localhost:8443` direto.
 
 **Produto/funcional**
-- **Sem cobrança por provedor de pagamento:** não há Pix, boleto nem cartão. A baixa depende da planilha ou de alguém.
-- Sem pagamento parcial (aceitar uma diferença quita a mensalidade inteira) e **sem estorno** de pagamento confirmado.
+- **Asaas só no ambiente de testes:** nenhuma cobrança real sai ainda. Fora dele, a baixa depende da planilha ou de alguém.
+- Sem pagamento parcial (aceitar uma diferença quita a mensalidade inteira). Estorno só total e só do que foi pago pelo Asaas; estorno parcial feito no painel do Asaas gera apenas um aviso.
+- Os arquivos dos titulares (LGPD) ainda não listam o cadastro criado no Asaas. No ambiente de testes ele é fictício; é preciso incluir antes da produção.
 - Papéis fixos, sem permissão por estacionamento.
 - O operador vê o valor da mensalidade e se o cliente está em dia, mas não o total em aberto, e não busca clientes por CPF/CNPJ (por tentativas ele descobriria os dígitos mascarados).
 - **Auditoria:** nada é apagado e não há prazo de guarda definido.
@@ -359,6 +375,7 @@ O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a usar XSLT, v
 
 ## 13. O que NÃO foi verificado
 
+- **Asaas:** em 2026-12-30, com uma conta sandbox real, foram conferidos no navegador a conexão, a emissão, o Pix, o cancelamento e a baixa manual. **Falta com a conta real de testes:** pagamento, cartão, estorno e os avisos (webhook), que exigem endereço público com HTTPS; esses passaram só contra um servidor que imita a API. **Multa e juros** o sandbox não aplica.
 - **Aplicativo autenticador real** (Google/Microsoft Authenticator no celular): o TOTP foi validado pelos vetores da RFC 6238 e por um gerador independente, não por um app real.
 - **E-mail real**: só Mailpit (SMTP de testes). Entregabilidade, SPF/DKIM/DMARC e provedores reais não foram testados.
 - **HTTPS no navegador**: validado com `curl` e certificado autoassinado; o navegador não foi usado nesse modo.
@@ -387,7 +404,7 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 
 ## 15. Próximos passos recomendados (ordem sugerida)
 
-1. **Integração com o Asaas** (nada implementado). Começa com a conta própria em uma unidade, primeiro no sandbox. A chave é colada na tela de Configurações e guardada cifrada. Pix em destaque; boleto e cartão na página do Asaas. Multa de 2% e juros de 1% ao mês só se estiverem no contrato. O recebimento deve entrar por `PagamentoService`, com o número da cobrança em `chave_externa`.
+1. **Asaas:** completar o ciclo com a conta sandbox: pagamento, cartão, estorno e avisos (§13). Depois, produção em uma unidade, com a conta própria (ADR 0011, Consequências). Multa de 2% e juros de 1% ao mês só se estiverem no contrato.
 2. Configurar o backup cifrado fora do servidor e provar a restauração (`deploy/vps/README.md`).
 3. Planejar a migração para **Spring Boot 4** antes de 2027-03-31 (remove as exceções do `spring-webmvc`, §11).
 4. Definir retenção de clientes inativos, de conversas do WhatsApp e da auditoria.
@@ -401,10 +418,10 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 ## 16. Estrutura do repositório
 
 ```
-backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, relatorio/, equipe/, acesso/, notificacao/, atendimento/, dashboard/, demo/)
+backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, cobranca/, relatorio/, equipe/, acesso/, notificacao/, atendimento/, dashboard/, demo/)
 frontend/           Angular (core/, layout/, features/, shared/) + nginx (nginx/*.conf) + Dockerfile
-database/           scripts/ (000–020), post/grants.sql, apply.sh, README.md
-docs/               ESTADO-ATUAL.md (este), GUIA-PRIMEIRO-ACESSO.md, adr/ (0001–0010), seguranca/ (matriz de acesso, auditoria e exclusão), product/ (PRD, checklist de lançamento)
+database/           scripts/ (000–021), post/grants.sql, apply.sh, README.md
+docs/               ESTADO-ATUAL.md (este), GUIA-PRIMEIRO-ACESSO.md, adr/ (0001–0011), seguranca/ (matriz de acesso, auditoria e exclusão), product/ (PRD, checklist de lançamento)
 infrastructure/https/  gerador de certificado autoassinado (teste local)
 deploy/vps/         publicação, backup e teste de restauração
 scripts/            init-project.ps1

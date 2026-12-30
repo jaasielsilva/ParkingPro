@@ -101,6 +101,15 @@ app:
     api-key: ${WAHA_API_KEY:}
     # Endereco do webhook como o WAHA enxerga a API (rede interna do Docker), usado ao criar a sessao pela tela.
     webhook-url: ${WAHA_WEBHOOK_URL:http://backend:8080/api/v1/atendimento/webhook/waha}
+  # Cobranca pelo Asaas. Sem a chave de cifra (32 bytes em base64), o modulo fica desligado. A chave de API nao vem daqui:
+  # cada conta cola a sua em Configuracoes > Recebimento.
+  asaas:
+    encryption-key: ${ASAAS_ENCRYPTION_KEY:}
+    # So durante a troca da chave de cifra: a antiga, para ler o que ja foi gravado com ela.
+    encryption-key-anterior: ${ASAAS_ENCRYPTION_KEY_ANTERIOR:}
+    # false = so o ambiente de testes (sandbox) e aceito. Com true, as cobrancas sao reais.
+    producao-liberada: ${ASAAS_PRODUCAO_LIBERADA:false}
+    sandbox-url: ${ASAAS_SANDBOX_URL:https://api-sandbox.asaas.com/v3}
 
 springdoc:
   swagger-ui:

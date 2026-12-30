@@ -66,7 +66,8 @@ public class Pagamento extends TenantScopedEntity {
     @Version
     private long versao;
 
-    @Column(name = "criado_por", nullable = false, updatable = false)
+    /** Nulo quando a entrada veio sozinha do Asaas. */
+    @Column(name = "criado_por", updatable = false)
     private Long criadoPor;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
@@ -112,8 +113,27 @@ public class Pagamento extends TenantScopedEntity {
 
     public void rejeitar(String observacao) {
         exigirEmConferencia();
+        if (origem == OrigemPagamento.ASAAS) {
+            throw BusinessException.conflict("Este dinheiro entrou pelo Asaas. Para devolver, use o estorno na cobrança");
+        }
         this.status = StatusPagamento.REJEITADO;
         this.observacao = observacao;
+    }
+
+    /** O dinheiro do cartao ficou disponivel. */
+    void liberar() {
+        this.status = StatusPagamento.CONFIRMADO;
+    }
+
+    /** Devolvido ao pagador. Diz se este pagamento quitava uma mensalidade, que entao volta a ficar em aberto. */
+    boolean estornar() {
+        boolean quitava = mensalidadeId != null && (status == StatusPagamento.CONFIRMADO || status == StatusPagamento.A_LIBERAR);
+        this.status = StatusPagamento.ESTORNADO;
+        return quitava;
+    }
+
+    void comDiferenca(BigDecimal ajuste) {
+        this.ajuste = ajuste.signum() == 0 ? null : ajuste;
     }
 
     private void exigirEmConferencia() {

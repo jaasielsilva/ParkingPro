@@ -20,6 +20,7 @@ Responde pela conta: faz tudo, inclusive decidir quem entra.
 - tudo o que o Financeiro e o Operador fazem
 - cadastra estacionamentos e cria vagas
 - emite e cancela cobranças
+- conecta a conta do Asaas e estorna pagamentos
 - convida pessoas, muda papéis, desativa e revisa acessos
 - configura o WhatsApp e consulta a auditoria
 - atende pedidos de privacidade (exportar dados do titular e eliminar contatos)
@@ -44,7 +45,8 @@ Cuida do dinheiro e do cadastro de clientes.
 
 **Não faz:**
 
-- emitir ou cancelar cobranças
+- emitir ou cancelar cobranças, nem estornar pagamentos
+- conectar a conta do Asaas
 - cadastrar estacionamentos ou criar vagas
 - convidar pessoas, mudar papéis ou ver a auditoria
 - configurar o WhatsApp
@@ -75,6 +77,10 @@ Trabalha no pátio e no atendimento.
 | Cobranças | Ver cobranças, histórico do cliente e totais do mês | Sim: documento mascarado | Sim: documento mascarado | Não |
 | Cobranças | Emitir as cobranças do mês | Sim | Não | Não |
 | Cobranças | Cancelar cobrança | Sim: só em aberto e com motivo | Não | Não |
+| Cobranças | Ver a cobrança do Asaas, copiar o Pix e atualizar a situação | Sim | Sim | Não |
+| Cobranças | Emitir pelo Asaas, tentar de novo e cancelar a cobrança de lá | Sim | Não | Não |
+| Cobranças | Estornar pagamento do Asaas | Sim: com motivo e código das duas etapas | Não | Não |
+| Cobranças | Conectar a conta do Asaas e definir multa e juros | Sim: a chave exige o código das duas etapas e nunca volta a aparecer | Não | Não |
 | Pagamentos | Ver recebimentos e a fila de conferência | Sim: documento completo só na conferência de pagador sem cadastro | Sim: documento completo só na conferência de pagador sem cadastro | Não |
 | Pagamentos | Dar baixa manual | Sim | Sim | Não |
 | Pagamentos | Importar a planilha de pagamentos | Sim | Sim | Não |
@@ -123,6 +129,7 @@ Endpoints que não dependem do papel.
 | `POST /api/v1/auth/reset-password` | Sem login | criar senha nova; exige o link de uso único |
 | `GET /api/v1/atendimento/webhook/{canal}` | Sem login | verificação do provedor de WhatsApp; exige o token de verificação |
 | `POST /api/v1/atendimento/webhook/{canal}` | Sem login | mensagens do WhatsApp; exige token ou assinatura do provedor |
+| `POST /api/v1/cobrancas/webhook/asaas/{conta}` | Sem login | avisos de pagamento do Asaas; exige o token secreto da conta |
 | `GET /api/v1/auth/me` | Qualquer pessoa logada, só os próprios dados | os próprios dados |
 | `POST /api/v1/auth/logout-all` | Qualquer pessoa logada, só os próprios dados | sair de todos os próprios aparelhos |
 | `POST /api/v1/auth/change-password` | Qualquer pessoa logada, só os próprios dados | trocar a própria senha; exige a senha atual |
