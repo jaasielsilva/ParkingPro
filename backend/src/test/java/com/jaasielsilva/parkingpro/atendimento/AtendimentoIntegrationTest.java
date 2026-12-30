@@ -14,6 +14,7 @@ import com.jaasielsilva.parkingpro.tenant.TenantContext;
 import com.jaasielsilva.parkingpro.user.Papel;
 import com.jaasielsilva.parkingpro.user.Usuario;
 import com.jaasielsilva.parkingpro.user.UsuarioRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -31,6 +32,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
@@ -68,6 +70,7 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
     @Autowired PasswordEncoder encoder;
     @Autowired EmpresaRepository empresas;
     @Autowired ClienteRepository clientes;
+    @Autowired FilaEnvio fila;
     @MockitoBean AccountMailer mailer;
     @MockitoBean WahaClient waha;
     @MockitoBean MetaClient meta;
@@ -82,6 +85,23 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
         when(waha.enviarTexto(any(), any(), any())).thenReturn(true);
         when(meta.disponivel()).thenReturn(true);
         when(meta.enviarTexto(any(), any(), any())).thenReturn(true);
+    }
+
+    /**
+     * O envio roda em outra thread. Se ela usar o simulador enquanto o proximo teste o configura, o Mockito perde a configuracao:
+     * por isso a fila esvazia antes de o teste terminar.
+     */
+    @AfterEach
+    void esperarAFila() throws Exception {
+        fila.processar(Instant.now());
+        for (int i = 0; i < 200 && emEnvio() > 0; i++) {
+            Thread.sleep(50);
+        }
+        assertThat(emEnvio()).as("mensagens ainda em envio").isZero();
+    }
+
+    private int emEnvio() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM atendimento_envio WHERE status = 'ENVIANDO'", Integer.class);
     }
 
     // ---------- helpers ----------
