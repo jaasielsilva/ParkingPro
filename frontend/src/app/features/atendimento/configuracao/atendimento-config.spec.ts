@@ -112,7 +112,7 @@ describe('AtendimentoConfigPage', () => {
     expect(el.textContent).toContain('WAHA_API_KEY');
 
     fixture.componentInstance['aplicar']({ ...CONFIG, ativo: true, tokenConfigurado: true });
-    fixture.componentInstance['conexao'].set({ estado: 'CONECTADO', numero: '5511958684903' });
+    fixture.componentInstance['conexao'].set({ estado: 'CONECTADO', numero: '5511912345678' });
     fixture.detectChanges();
     expect(el.textContent).toContain('Tudo pronto: o assistente está atendendo');
     expect(el.querySelectorAll('.etapa--ok').length).toBe(4);
@@ -214,21 +214,21 @@ describe('AtendimentoConfigPage', () => {
 
   it('conectado mostra o numero formatado e desconectar pede confirmacao', async () => {
     const { http, fixture, el, feedback } = montar(false);
-    servir(http, CONFIG, { estado: 'CONECTADO', numero: '5511958684903' });
+    servir(http, CONFIG, { estado: 'CONECTADO', numero: '5511912345678' });
     fixture.detectChanges();
     expect(el.textContent).toContain('WhatsApp conectado');
-    expect(el.textContent).toContain('(11) 95868-4903');
+    expect(el.textContent).toContain('(11) 91234-5678');
 
     [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Desconectar'))!.click();
     await fixture.whenStable();
     expect(feedback.confirmar).toHaveBeenCalled();
     http.expectNone(CONEXAO_URL + '/desconectar');
-    verificar(http, { estado: 'CONECTADO', numero: '5511958684903' });
+    verificar(http, { estado: 'CONECTADO', numero: '5511912345678' });
   });
 
   it('desconectar confirmado chama o servidor e volta ao estado sem sessao', async () => {
     const { http, fixture, el, feedback } = montar(true);
-    servir(http, CONFIG, { estado: 'CONECTADO', numero: '5511958684903' });
+    servir(http, CONFIG, { estado: 'CONECTADO', numero: '5511912345678' });
     fixture.detectChanges();
     [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Desconectar'))!.click();
     await fixture.whenStable();
@@ -279,10 +279,10 @@ describe('AtendimentoConfigPage', () => {
     expect(el.textContent).not.toContain('Nenhum número conectado');
     expect(el.textContent).not.toContain('Conectar número');
 
-    http.expectOne(CONEXAO_URL).flush({ estado: 'CONECTADO', numero: '5511958684903' });
+    http.expectOne(CONEXAO_URL).flush({ estado: 'CONECTADO', numero: '5511912345678' });
     fixture.detectChanges();
     expect(el.textContent).toContain('WhatsApp conectado');
     expect(el.textContent).not.toContain('Verificando a conexão');
-    verificar(http, { estado: 'CONECTADO', numero: '5511958684903' });
+    verificar(http, { estado: 'CONECTADO', numero: '5511912345678' });
   });
 });
