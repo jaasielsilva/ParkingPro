@@ -19,3 +19,32 @@ vulnerabilities:
       situacao da CVE-2026-47884: correcao apenas no Spring Framework 7. Reavaliada em 2026-12-29 e coberta pelo
       mesmo teste.
     expired_at: 2027-03-31
+  # Avaliadas em 2026-12-29. As quatro do Spring so tem correcao gratuita no Spring Boot 4 / Framework 7: a migracao as
+  # elimina. ExcecoesDeVulnerabilidadeTest falha se o codigo passar a usar qualquer um dos recursos afetados.
+  - id: CVE-2026-59313
+    statement: >-
+      spring-webmvc: so afeta quem transmite Server-Sent Events pela API funcional (RouterFunction, ServerResponse.sse()).
+      Esta API nao usa nenhum dos dois. Aviso: https://spring.io/security/cve-2026-59313
+    expired_at: 2027-03-31
+  - id: CVE-2026-47889
+    statement: >-
+      spring-web: so afeta WebFlux sobre Jetty 12. Esta API usa Spring MVC sobre Tomcat.
+      Aviso: https://spring.io/security/cve-2026-47889
+    expired_at: 2027-03-31
+  - id: CVE-2026-59282
+    statement: >-
+      spring-beans: so afeta quem aplica caminhos de propriedade enviados pelo usuario em um objeto (DataBinder,
+      BeanWrapper, @ModelAttribute) com lista que cresce sozinha. Os controllers so recebem JSON (@RequestBody) e
+      parametros simples. Aviso: https://spring.io/security/cve-2026-59282
+    expired_at: 2027-03-31
+  - id: CVE-2026-59414
+    statement: >-
+      spring-boot: so afeta quem protege o Actuator ou o console H2 com EndpointRequest/PathRequest e caminho terminado
+      em barra. O SecurityConfig lista os caminhos por extenso, so /actuator/health e publico e nao ha H2.
+      Aviso: https://spring.io/security/cve-2026-59414
+    expired_at: 2027-03-31
+  - id: CVE-2026-142242
+    statement: >-
+      jjwt-impl: so afeta quem decifra tokens JWE. Esta API so verifica tokens assinados (HMAC, verifyWith) e nao tem
+      chave de decifragem configurada. Nao ha versao corrigida (<= 0.13.0). Aviso: GHSA-j78m-9g88-c867
+    expired_at: 2027-03-31

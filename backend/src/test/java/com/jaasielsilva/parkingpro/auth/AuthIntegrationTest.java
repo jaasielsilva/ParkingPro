@@ -633,7 +633,9 @@ class AuthIntegrationTest extends IntegrationTestBase {
         outbox.despachar();
         assertThat(jdbc.queryForObject("SELECT CONCAT(status, ':', tentativas) FROM email_outbox "
                 + "WHERE destinatario = 'rita@teste.com'", String.class)).isEqualTo("PENDENTE:1");
-        jdbc.update("UPDATE email_outbox SET proxima_tentativa_em = SYSUTCDATETIME() WHERE destinatario = 'rita@teste.com'");
+        // Um segundo atras: a coluna e DATETIME2(3) e arredonda, entao "agora" pode cair no futuro.
+        jdbc.update("UPDATE email_outbox SET proxima_tentativa_em = DATEADD(SECOND, -1, SYSUTCDATETIME()) "
+                + "WHERE destinatario = 'rita@teste.com'");
         outbox.despachar();
         verify(emailSender, times(2)).send(eq("rita@teste.com"), eq("Comprovante de pagamento - 02/2020"),
                 argThat(t -> t.contains("Com Recibo") && t.contains("150,00")));
