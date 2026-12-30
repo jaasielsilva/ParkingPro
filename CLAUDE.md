@@ -17,7 +17,7 @@ Estado completo da aplicação: `docs/ESTADO-ATUAL.md`.
 backend/                 API (pacote base com.jaasielsilva.parkingpro)
   auth/ (session, mfa, throttle, token)  user/  security/  tenant/  audit/  mail/  shared/
   empresa/ cliente/ vaga/ mensalidade/ pagamento/ (baixa + conciliação por CSV)  dashboard/  demo/ (dados de demonstração, off por padrão)
-  equipe/ (convite, papel, desativar)  relatorio/ (CSV e dados do titular)  notificacao/ (sino: um aviso por usuário, sem dado pessoal)
+  acesso/ (matriz de acesso como código e revisão periódica; ADR 0010)  equipe/ (convite, papel, desativar)  relatorio/ (CSV e dados do titular)  notificacao/ (sino: um aviso por usuário, sem dado pessoal)
   atendimento/ (bot de WhatsApp: webhook público, canais meta/waha, outbox; ADR 0006)
 frontend/                SPA: core/ (api, auth, config, navegação, tema), layout/ (shell com sidebar escura),
                          features/ (telas), shared/
@@ -42,19 +42,21 @@ cd frontend && npx ng test --watch=false && npx ng build
 ## Regras do projeto
 1. **Não use Flyway/Liquibase.** O schema muda por script SQL novo em `database/scripts/`, revisado em PR.
 2. **Nunca edite um script já publicado.** `apply.sh` detecta mudança de checksum e falha. Crie o próximo número.
-3. Scripts sem `GO` e sem blocos `BEGIN...END` (o teste de integração os aplica via JDBC), com `-- Rollback:` no cabeçalho. Coluna criada e usada no mesmo script exige `EXEC(N'...')` no uso (veja o `016`): o `sqlcmd` roda o arquivo em um lote só, e o teste via JDBC não pega esse erro. Datas em UTC (`DATETIME2` + `SYSUTCDATETIME()`). Os testes aplicam automaticamente todos os `NNN_*.sql`.
+3. Scripts sem `GO` e sem blocos `BEGIN...END` (o teste de integração os aplica via JDBC), com `-- Rollback:` no cabeçalho. Coluna criada e usada no mesmo script exige `EXEC(N'...')` no uso (veja o `016`): o `sqlcmd` roda o arquivo em um lote só, e o teste via JDBC não pega esse erro. Script que grava em `cliente`, `empresa` ou `vaga` começa com `SET QUOTED_IDENTIFIER ON` (índices filtrados). Datas em UTC (`DATETIME2` + `SYSUTCDATETIME()`). Os testes aplicam automaticamente todos os `NNN_*.sql`.
 4. Hibernate roda com `ddl-auto=validate`: entidade e script precisam bater (o teste de integração valida isso).
 5. Entidades JPA **nunca** saem pela API; use DTOs (`record`). Controller só recebe/responde; regra fica no Service; `@Transactional` no Service.
 6. Autorização no servidor (`SecurityConfig` + `@PreAuthorize`). Nunca confie em papel/ID/tenant vindo do cliente: a identidade vem de `@AuthenticationPrincipal AuthPrincipal`. Papéis: `USER` (operador: vagas, atendimento, clientes mascarados), `FINANCEIRO` (cobranças, recebimentos, clientes, relatórios), `ADMIN` (tudo); ver ADR 0008.
-7. **Multi-tenancy:** toda entidade de negócio estende `TenantScopedEntity` e todo repositório estende `TenantScopedRepository` (veja `empresa/`). Nunca use `EntityManager.find`/`getReferenceById` direto nelas: o Hibernate **não** filtra tenant nesses caminhos. Toda tabela de negócio tem `tenant_id NOT NULL` + FK + índice com `tenant_id` na frente. Todo módulo novo precisa de teste de isolamento entre dois tenants.
+7. **Multi-tenancy:** toda entidade de negócio estende `TenantScopedEntity` e todo repositório estende `TenantScopedRepository` (veja `empresa/`). Nunca use `EntityManager.find`/`getReferenceById` direto nelas: o Hibernate **não** filtra tenant nesses caminhos. Toda tabela de negócio tem `tenant_id NOT NULL` + FK + índice com `tenant_id` na frente. Todo módulo novo precisa de teste de isolamento entre dois tenants. Cliente, empresa e vaga têm exclusão lógica (`RegistroExcluivel`, ADR 0009): use `findVigente` e os métodos `...ExcluidoEmIsNull`; `findById` traz também os excluídos e serve só ao histórico.
 8. Sem segredos no código, no `application.yml`, em logs ou commits. Configuração só por variável de ambiente.
 9. Erros saem como `ApiError` via `GlobalExceptionHandler`; nunca devolva stack trace, SQL ou mensagem de exceção interna.
-10. Eventos de segurança novos vão para `AuditService` (nunca registrar senha/token/segredo no detalhe).
+10. Toda ação que altera dados chama o `AuditService` (só ids, situações e nomes de campos; nunca valor pessoal, senha, token ou texto de mensagem). Tipo novo entra no `CatalogoEventos`; endpoint novo entra em `AUDITADOS` ou `ISENTOS` no `AuditoriaIntegrationTest` e em `acesso/MatrizDeAcesso` (depois regenere o documento: `mvn test -Dtest=MatrizDeAcessoTest -Dmatriz.atualizar=true`).
 11. Todo código novo de regra de negócio vem com teste. Teste negativo (sem permissão, entrada inválida, outro tenant) vale tanto quanto o caminho feliz.
 12. Decisão arquitetural relevante vira ADR em `docs/adr/`. Atualize `docs/ESTADO-ATUAL.md` quando o estado mudar.
-13. O app roda no banco com o usuário `app_runtime` (sem DDL; sem UPDATE/DELETE na auditoria). Mudou permissão? Edite `database/post/grants.sql`.
+13. O app roda no banco com o usuário `app_runtime` (sem DDL; sem UPDATE/DELETE na auditoria; sem DELETE em cadastros, usuários, pagamentos e mensalidades). Mudou permissão? Edite `database/post/grants.sql`.
 
 ## Frontend
+- Tela de configuração nova: rota `configuracoes/<nome>`, cartão em `features/configuracoes/central/central.ts` e link `.pp-voltar` para `/configuracoes`.
+- Tela com `mat-paginator`: `host: { class: 'pp-tela-lista' }` e `.pp-card.pp-lista > (.pp-table-wrap + mat-paginator)`; o paginador fica fora do `.pp-table-wrap`.
 - Tela nova: pasta em `features/<nome>`, rota em `app.routes.ts` (filhos do `Shell`), item em `core/navigation/nav-items.ts`.
 - Listagens são paginadas no servidor: a API devolve `PageResponse` (`shared/`), a tela usa `mat-paginator` com o padrão de `core/i18n/paginator-pt.ts` (20 por página); busca, filtros e totais valem para todos os registros, não só para a página.
 - E-mail nunca é enviado direto: passa por `EmailOutbox` (ADR 0007).
@@ -68,6 +70,7 @@ cd frontend && npx ng test --watch=false && npx ng build
 ## Ambiente e armadilhas conhecidas
 - Docker 29+: o Testcontainers precisa de `docker.api.version` (já fixado no `pom.xml`).
 - Git Bash no Windows converte caminhos `/...` em argumentos: use `MSYS_NO_PATHCONV=1` ao chamar `docker run`/`docker exec` com caminhos Linux.
+- Com o Docker fora do ar, os testes de integração são pulados e o Maven dá sucesso: confira `Skipped: 0`.
 - Dependências: após upgrade do Spring Boot, rode a varredura Trivy no JAR (`docs/ESTADO-ATUAL.md` §Vulnerabilidades) e revise `.trivyignore.yaml`.
 
 ## Convenções

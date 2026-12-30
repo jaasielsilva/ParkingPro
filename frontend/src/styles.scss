@@ -316,6 +316,11 @@ a.pp-btn.pp-btn--ghost {
   border: 1px solid var(--pp-red-text);
 }
 
+// Botoes lado a lado na celula da tabela.
+.pp-table td > .pp-btn + .pp-btn {
+  margin-left: 8px;
+}
+
 .pp-btn--small {
   height: 30px;
   padding: 0 10px;
