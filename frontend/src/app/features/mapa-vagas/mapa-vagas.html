@@ -1,10 +1,5 @@
-<app-page-header title="Mapa de Vagas" subtitle="Clique em uma vaga para alterar o status">
-  <select class="pp-input" aria-label="Empresa" (change)="escolher($any($event.target).value)">
-    @for (e of empresas(); track e.id) {
-      <option [value]="e.id" [selected]="e.id === empresaId()">{{ e.nome }}</option>
-    }
-  </select>
-  @if (isAdmin() && empresaId()) {
+<app-page-header [title]="empresa()?.nome ?? 'Mapa de vagas'" subtitle="Clique em uma vaga para mudar o status ou ver o mensalista">
+  @if (isAdmin()) {
     <label class="criar">
       Novas vagas
       <input
@@ -16,21 +11,32 @@
         (input)="quantidade.set(+$any($event.target).value)"
       />
     </label>
-    <button type="button" class="pp-btn pp-btn--ghost" (click)="gerar()">
+    <button type="button" class="pp-btn pp-btn--ghost" [disabled]="ocupado()" (click)="gerar()">
       <mat-icon>add</mat-icon>Criar vagas
     </button>
   }
 </app-page-header>
+<a class="pp-link pp-voltar" routerLink="/estacionamentos">‹ Voltar aos estacionamentos</a>
 
 <app-feedback [mensagem]="erro()" />
 
+@if (vinculando(); as v) {
+  <section class="pp-card pp-mb">
+    <h2 class="pp-card__title">
+      Mensalista da vaga {{ v.codigo }}
+      <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" (click)="vinculando.set(null)">Fechar</button>
+    </h2>
+    <app-escolher-cliente [empresaId]="id()" (escolhido)="vincular(v, $event)" />
+  </section>
+}
+
 <div class="pp-card barra">
-  <div class="filtros" role="group" aria-label="Filtrar por status">
+  <div class="pp-chips" role="group" aria-label="Filtrar por status">
     @for (f of filtros(); track f.rotulo) {
       <button
         type="button"
-        class="filtro"
-        [class.filtro--ativo]="filtro() === f.status"
+        class="pp-chip"
+        [class.pp-chip--ativo]="filtro() === f.status"
         [attr.aria-pressed]="filtro() === f.status"
         (click)="filtro.set(f.status)"
       >
@@ -49,8 +55,8 @@
   <input
     class="pp-input busca"
     type="search"
-    placeholder="Buscar vaga (ex.: V012)"
-    aria-label="Buscar vaga pelo código"
+    placeholder="Vaga ou mensalista"
+    aria-label="Buscar vaga ou mensalista"
     [value]="busca()"
     (input)="busca.set($any($event.target).value)"
   />
@@ -78,8 +84,8 @@
               [class.vaga--apagada]="!destacada(v)"
               [matMenuTriggerFor]="menu"
               [matMenuTriggerData]="{ vaga: v }"
-              [attr.aria-label]="'Vaga ' + v.codigo + ': ' + v.status.toLowerCase()"
-              [title]="v.codigo + ' · ' + v.status.toLowerCase()"
+              [attr.aria-label]="descricao(v)"
+              [title]="descricao(v)"
             >
               <mat-icon aria-hidden="true">{{ icone(v.status) }}</mat-icon>
               <span>{{ v.codigo }}</span>
@@ -90,7 +96,7 @@
     </section>
   } @empty {
     <p class="pp-card pp-empty">
-      Nenhuma vaga nesta empresa.
+      Nenhuma vaga neste estacionamento.
       @if (isAdmin()) {
         Use "Criar vagas".
       }
@@ -100,6 +106,9 @@
 
 <mat-menu #menu="matMenu">
   <ng-template matMenuContent let-vaga="vaga">
+    @if (vaga.clienteNome) {
+      <p class="menu-mensalista">{{ vaga.clienteNome }}</p>
+    }
     @for (o of opcoes; track o.status) {
       <button
         type="button"
@@ -111,5 +120,9 @@
         <span>{{ vaga.codigo }}: {{ o.rotulo }}</span>
       </button>
     }
+    <button type="button" mat-menu-item (click)="vinculando.set(vaga)">
+      <mat-icon>person_add</mat-icon>
+      <span>{{ vaga.clienteId ? 'Trocar mensalista' : 'Vincular mensalista' }}</span>
+    </button>
   </ng-template>
 </mat-menu>

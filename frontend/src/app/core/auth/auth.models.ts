@@ -1,4 +1,10 @@
-export type Papel = 'USER' | 'ADMIN';
+export type Papel = 'USER' | 'FINANCEIRO' | 'ADMIN';
+
+export const PAPEL_ROTULO: Record<Papel, string> = {
+  USER: 'Operador',
+  FINANCEIRO: 'Financeiro',
+  ADMIN: 'Administrador',
+};
 
 export interface LoginRequest {
   email: string;

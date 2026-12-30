@@ -1,4 +1,5 @@
 <app-page-header title="Configurações" subtitle="Segurança da sua conta" />
+<app-abas grupo="configuracoes" />
 
 <div class="security">
   <mat-card appearance="outlined">
@@ -13,7 +14,7 @@
           <dt>E-mail</dt>
           <dd>{{ user.email }} @if (user.emailVerificado) { <mat-icon class="ok" aria-label="verificado">verified</mat-icon> }</dd>
           <dt>Perfil</dt>
-          <dd>{{ user.papel === 'ADMIN' ? 'Administrador' : 'Usuário' }}</dd>
+          <dd>{{ papelRotulo[user.papel] }}</dd>
         </dl>
       }
     </mat-card-content>

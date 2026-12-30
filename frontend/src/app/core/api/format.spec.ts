@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { formatarDocumento, formatarTelefone, mensagemDeErro, mesAtual, toCsv } from './format';
+import { formatarDocumento, formatarTelefone, mensagemDeErro, mesAtual } from './format';
 
 describe('format', () => {
   it('mesAtual devolve yyyy-MM', () => {
@@ -20,9 +20,9 @@ describe('format', () => {
     expect(formatarTelefone(null)).toBe('');
   });
 
-  it('toCsv escapa separador/aspas e neutraliza formulas', () => {
-    const csv = toCsv([['a;b', 'say "oi"', '=HYPERLINK("x")', 12.5, null]]);
-    expect(csv).toBe('﻿"a;b";"say ""oi""";"\'=HYPERLINK(""x"")";12.5;');
+  it('formata CNPJ com letras e nao mexe no documento mascarado', () => {
+    expect(formatarDocumento('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
+    expect(formatarDocumento('***.456.789-**')).toBe('***.456.789-**');
   });
 
   it('mensagemDeErro usa a mensagem da API e cai no padrao', () => {

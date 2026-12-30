@@ -19,11 +19,12 @@ export function mensagemDeErro(
   return padrao;
 }
 
-/** 12345678909 -> 123.456.789-09 ; 14 digitos -> CNPJ. Outros formatos voltam como vieram. */
+/** 12345678909 -> 123.456.789-09 ; 14 posicoes -> CNPJ (com ou sem letras). O resto, inclusive ja mascarado, volta como veio. */
 export function formatarDocumento(doc: string | null | undefined): string {
-  const d = (doc ?? '').replace(/\D/g, '');
-  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  if (doc?.includes('*')) return doc;
+  const d = (doc ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  if (/^\d{11}$/.test(d)) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  if (/^[0-9A-Z]{12}\d{2}$/.test(d)) return d.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
   return doc ?? '';
 }
 
@@ -36,18 +37,19 @@ export function formatarTelefone(tel: string | null | undefined): string {
   return d;
 }
 
-/** Gera CSV (separador ";", UTF-8 com BOM para o Excel). Neutraliza celulas que o Excel interpretaria como formula. */
-export function toCsv(linhas: (string | number | null | undefined)[][]): string {
-  const cel = (v: string | number | null | undefined): string => {
-    let t = v === null || v === undefined ? '' : String(v);
-    if (/^[=+\-@\t\r]/.test(t) && typeof v !== 'number') t = `'${t}`;
-    return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-  };
-  return '﻿' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
+/** 2026-12 -> dezembro de 2026. */
+export function nomeDoMes(mes: string): string {
+  const [ano, m] = mes.split('-').map(Number);
+  return new Date(ano, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 }
 
-export function baixarArquivo(nome: string, conteudo: string): void {
-  const url = URL.createObjectURL(new Blob([conteudo], { type: 'text/csv;charset=utf-8' }));
+/** yyyy-MM-dd de hoje (fuso do navegador). */
+export function hoje(): string {
+  return `${mesAtual()}-${String(new Date().getDate()).padStart(2, '0')}`;
+}
+
+export function baixarArquivo(nome: string, conteudo: Blob): void {
+  const url = URL.createObjectURL(conteudo);
   const a = document.createElement('a');
   a.href = url;
   a.download = nome;

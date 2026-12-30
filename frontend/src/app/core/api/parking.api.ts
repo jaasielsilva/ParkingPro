@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { Papel } from '../auth/auth.models';
 import { APP_CONFIG } from '../config/app-config';
 import {
   AtendimentoConfig,
@@ -11,7 +12,8 @@ import {
   ListaConversas,
   MensagemConversa,
   ConversaResumo,
-  Cliente,
+  ClienteFicha,
+  ClienteResumo,
   Conciliacao,
   Dashboard,
   Empresa,
@@ -19,6 +21,9 @@ import {
   Mensalidade,
   Page,
   Pagamento,
+  Pessoa,
+  PreviaEmissao,
+  ResumoCobrancas,
   ResumoVagas,
   SituacaoMensalidade,
   StatusPagamento,
@@ -34,6 +39,7 @@ export type AtendimentoConfigInput = {
   ativo: boolean;
   numerosTeste: string;
 };
+export type FiltroCobrancas = { mes: string; situacao: SituacaoMensalidade; empresaId?: number; busca?: string };
 export type ClienteInput = {
   empresaId: number;
   nome: string;
@@ -68,51 +74,60 @@ export class ParkingApi {
     return this.http.put<Empresa>(`${this.base}/empresas/${id}`, v);
   }
 
-  clientes(busca: string, page: number, size: number): Observable<Page<Cliente>> {
+  clientes(busca: string, page: number, size: number, empresaId?: number): Observable<Page<ClienteResumo>> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (busca.trim()) params = params.set('busca', busca.trim());
-    return this.http.get<Page<Cliente>>(`${this.base}/clientes`, { params });
+    if (empresaId) params = params.set('empresaId', empresaId);
+    return this.http.get<Page<ClienteResumo>>(`${this.base}/clientes`, { params });
   }
-  criarCliente(v: ClienteInput): Observable<Cliente> {
-    return this.http.post<Cliente>(`${this.base}/clientes`, v);
+  cliente(id: number): Observable<ClienteFicha> {
+    return this.http.get<ClienteFicha>(`${this.base}/clientes/${id}`);
   }
-  atualizarCliente(id: number, v: ClienteInput): Observable<Cliente> {
-    return this.http.put<Cliente>(`${this.base}/clientes/${id}`, v);
+  criarCliente(v: ClienteInput): Observable<ClienteFicha> {
+    return this.http.post<ClienteFicha>(`${this.base}/clientes`, v);
+  }
+  atualizarCliente(id: number, v: ClienteInput): Observable<ClienteFicha> {
+    return this.http.put<ClienteFicha>(`${this.base}/clientes/${id}`, v);
+  }
+  eliminarContatos(id: number): Observable<ClienteFicha> {
+    return this.http.post<ClienteFicha>(`${this.base}/clientes/${id}/eliminar-contatos`, null);
+  }
+  dadosDoTitular(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/relatorios/titular/${id}`, { responseType: 'blob' });
   }
 
-  mensalidades(
-    mes: string,
-    situacao: SituacaoMensalidade,
-    page: number,
-    size: number,
-  ): Observable<Page<Mensalidade>> {
-    return this.http.get<Page<Mensalidade>>(`${this.base}/mensalidades`, {
-      params: new HttpParams()
-        .set('mes', mes)
-        .set('situacao', situacao)
-        .set('page', page)
-        .set('size', size),
+  /** `mes` no formato yyyy-MM, ou "todos". */
+  mensalidades(f: FiltroCobrancas, page: number, size: number): Observable<Page<Mensalidade>> {
+    let params = new HttpParams().set('mes', f.mes).set('situacao', f.situacao).set('page', page).set('size', size);
+    if (f.empresaId) params = params.set('empresaId', f.empresaId);
+    if (f.busca?.trim()) params = params.set('busca', f.busca.trim());
+    return this.http.get<Page<Mensalidade>>(`${this.base}/mensalidades`, { params });
+  }
+  mensalidade(id: number): Observable<Mensalidade> {
+    return this.http.get<Mensalidade>(`${this.base}/mensalidades/${id}`);
+  }
+  /** Tudo o que o cliente tem em aberto, de qualquer mes. */
+  mensalidadesAbertas(clienteId: number): Observable<Mensalidade[]> {
+    return this.http.get<Mensalidade[]>(`${this.base}/mensalidades/abertas`, {
+      params: new HttpParams().set('clienteId', clienteId),
     });
   }
-  mensalidadesAbertas(mes: string): Observable<Mensalidade[]> {
-    return this.http.get<Mensalidade[]>(`${this.base}/mensalidades/abertas`, {
+  mensalidadesDoCliente(clienteId: number): Observable<Mensalidade[]> {
+    return this.http.get<Mensalidade[]>(`${this.base}/mensalidades/cliente/${clienteId}`);
+  }
+  resumoMensalidades(mes: string): Observable<ResumoCobrancas> {
+    return this.http.get<ResumoCobrancas>(`${this.base}/mensalidades/resumo`, { params: new HttpParams().set('mes', mes) });
+  }
+  previaEmissao(mes: string): Observable<PreviaEmissao> {
+    return this.http.get<PreviaEmissao>(`${this.base}/mensalidades/previa`, { params: new HttpParams().set('mes', mes) });
+  }
+  gerarMensalidades(mes: string): Observable<{ geradas: number; jaExistentes: number }> {
+    return this.http.post<{ geradas: number; jaExistentes: number }>(`${this.base}/mensalidades/gerar`, null, {
       params: new HttpParams().set('mes', mes),
     });
   }
-  resumoMensalidades(mes: string): Observable<{ recebido: number; aReceber: number }> {
-    return this.http.get<{ recebido: number; aReceber: number }>(
-      `${this.base}/mensalidades/resumo`,
-      { params: new HttpParams().set('mes', mes) },
-    );
-  }
-  gerarMensalidades(mes: string): Observable<{ geradas: number; jaExistentes: number }> {
-    return this.http.post<{ geradas: number; jaExistentes: number }>(
-      `${this.base}/mensalidades/gerar`,
-      null,
-      {
-        params: new HttpParams().set('mes', mes),
-      },
-    );
+  cancelarMensalidade(id: number, motivo: string): Observable<Mensalidade> {
+    return this.http.post<Mensalidade>(`${this.base}/mensalidades/${id}/cancelar`, { motivo });
   }
 
   pagamentos(page: number, size: number, status?: StatusPagamento): Observable<Page<Pagamento>> {
@@ -120,8 +135,12 @@ export class ParkingApi {
     if (status) params = params.set('status', status);
     return this.http.get<Page<Pagamento>>(`${this.base}/pagamentos`, { params });
   }
-  baixaManual(mensalidadeId: number): Observable<Pagamento> {
-    return this.http.post<Pagamento>(`${this.base}/pagamentos/baixa`, { mensalidadeId });
+  pagamentosDaMensalidade(id: number): Observable<Pagamento[]> {
+    return this.http.get<Pagamento[]>(`${this.base}/pagamentos/mensalidade/${id}`);
+  }
+  /** `data` (yyyy-MM-dd) e o dia em que o dinheiro entrou. */
+  baixaManual(mensalidadeId: number, data: string): Observable<Pagamento> {
+    return this.http.post<Pagamento>(`${this.base}/pagamentos/baixa`, { mensalidadeId, data });
   }
   reenviarComprovante(mensalidadeId: number): Observable<void> {
     return this.http.post<void>(`${this.base}/pagamentos/comprovante`, { mensalidadeId });
@@ -129,11 +148,32 @@ export class ParkingApi {
   conciliar(csv: string): Observable<Conciliacao> {
     return this.http.post<Conciliacao>(`${this.base}/pagamentos/conciliacao`, { csv });
   }
-  confirmarPagamento(id: number, mensalidadeId: number): Observable<Pagamento> {
-    return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/confirmar`, { mensalidadeId });
+  /** Sem motivo, o servidor so aceita quando valor e pagador batem com a cobranca. */
+  confirmarPagamento(id: number, mensalidadeId: number, motivo: string | null): Observable<Pagamento> {
+    return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/confirmar`, { mensalidadeId, motivo });
   }
   rejeitarPagamento(id: number, motivo: string): Observable<Pagamento> {
     return this.http.post<Pagamento>(`${this.base}/pagamentos/${id}/rejeitar`, { motivo });
+  }
+
+  relatorio(tipo: 'cobrancas' | 'pagamentos', mes: string): Observable<Blob> {
+    return this.http.get(`${this.base}/relatorios/${tipo}.csv`, {
+      params: new HttpParams().set('mes', mes),
+      responseType: 'blob',
+    });
+  }
+
+  equipe(): Observable<Pessoa[]> {
+    return this.http.get<Pessoa[]>(`${this.base}/admin/equipe`);
+  }
+  convidar(v: { nome: string; email: string; papel: Papel }): Observable<Pessoa> {
+    return this.http.post<Pessoa>(`${this.base}/admin/equipe`, v);
+  }
+  alterarAcesso(id: number, v: { papel: Papel; ativo: boolean }): Observable<Pessoa> {
+    return this.http.put<Pessoa>(`${this.base}/admin/equipe/${id}`, v);
+  }
+  reenviarConvite(id: number): Observable<void> {
+    return this.http.post<void>(`${this.base}/admin/equipe/${id}/convite`, null);
   }
 
   atendimentoConfig(): Observable<AtendimentoConfig> {
@@ -190,7 +230,7 @@ export class ParkingApi {
   gerarVagas(empresaId: number, quantidade: number): Observable<ResumoVagas> {
     return this.http.post<ResumoVagas>(`${this.base}/vagas/gerar`, { empresaId, quantidade });
   }
-  alterarVaga(id: number, status: StatusVaga): Observable<Vaga> {
-    return this.http.patch<Vaga>(`${this.base}/vagas/${id}/status`, { status });
+  alterarVaga(id: number, status: StatusVaga, clienteId: number | null = null): Observable<Vaga> {
+    return this.http.patch<Vaga>(`${this.base}/vagas/${id}/status`, { status, clienteId });
   }
 }

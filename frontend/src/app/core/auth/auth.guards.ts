@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { Papel } from './auth.models';
 import { AuthService } from './auth.service';
 
 /**
@@ -16,3 +17,11 @@ export const authGuard: CanActivateFn = (_route, state) => {
 export const guestGuard: CanActivateFn = () => {
   return inject(AuthService).hasSession() ? inject(Router).createUrlTree(['/']) : true;
 };
+
+/** Esconde telas que o papel nao usa (so UX: o servidor recusa as chamadas de qualquer forma). */
+export const papelGuard =
+  (...papeis: Papel[]): CanActivateFn =>
+  () => {
+    const papel = inject(AuthService).user()?.papel;
+    return (papel !== undefined && papeis.includes(papel)) || inject(Router).createUrlTree(['/inicio']);
+  };

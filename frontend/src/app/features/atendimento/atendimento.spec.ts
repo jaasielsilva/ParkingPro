@@ -35,7 +35,6 @@ const DETALHE = {
     nome: 'Joyce Soares',
     documento: '12345678909',
     placa: 'ABC1D23',
-    telefone: '(11) 95494-0420',
     valorMensalidade: 150,
     mensalidadesAbertas: 1,
     totalAberto: 150,
@@ -59,7 +58,7 @@ function montar(opcoes: { admin?: boolean; userId?: number; confirmar?: boolean 
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: FeedbackService, useValue: feedback },
-      { provide: AuthService, useValue: { isAdmin: signal(opcoes.admin ?? false), user: signal({ id: opcoes.userId ?? 10 }) } },
+      { provide: AuthService, useValue: { isAdmin: signal(opcoes.admin ?? false), isGestao: signal(opcoes.admin ?? false), user: signal({ id: opcoes.userId ?? 10 }) } },
     ],
   });
   const http = TestBed.inject(HttpTestingController);
@@ -223,7 +222,7 @@ describe('Atendimento (caixa de conversas)', () => {
     comum.http.verify();
     TestBed.resetTestingModule();
     const adm = montar({ admin: true });
-    expect(adm.el.querySelector('a[href="/atendimento/configuracao"]')).toBeTruthy();
+    expect(adm.el.querySelector('a[href="/configuracoes/whatsapp"]')).toBeTruthy();
     adm.http.verify();
   });
 
@@ -235,7 +234,7 @@ describe('Atendimento (caixa de conversas)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: FeedbackService, useValue: { sucesso: vi.fn(), erro, confirmar: vi.fn() } },
-        { provide: AuthService, useValue: { isAdmin: signal(false), user: signal({ id: 1 }) } },
+        { provide: AuthService, useValue: { isAdmin: signal(false), isGestao: signal(false), user: signal({ id: 1 }) } },
       ],
     });
     const http = TestBed.inject(HttpTestingController);

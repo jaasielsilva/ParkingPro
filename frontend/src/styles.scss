@@ -1,6 +1,47 @@
 // Tema Angular Material 3. Para trocar a cor da marca, altere as paletas abaixo.
 @use '@angular/material' as mat;
 
+// Fontes e icones servidos pelo proprio site (LGPD: sem mandar o IP de quem acessa para terceiros).
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+@each $peso in 300, 400, 500, 600, 700 {
+  @font-face {
+    font-family: Roboto;
+    font-weight: $peso;
+    font-display: swap;
+    src: url('../node_modules/@fontsource/roboto/files/roboto-latin-#{$peso}-normal.woff2') format('woff2');
+  }
+}
+// "block": enquanto a fonte carrega o icone fica vazio, em vez de mostrar o nome dele.
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-weight: 400;
+  font-display: block;
+  src: url('../node_modules/@fontsource/material-symbols-outlined/files/material-symbols-outlined-icons-400-normal.woff2')
+    format('woff2');
+}
+// Uma classe so: quem precisa de outro tamanho sobrescreve com facilidade.
+.mat-ligature-font {
+  font-size: 24px;
+}
+.mat-icon.mat-ligature-font {
+  font-family: 'Material Symbols Outlined';
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
 html {
   height: 100%;
   @include mat.theme(
@@ -32,6 +73,11 @@ body {
   --pp-red: #e0383e;
   --pp-yellow: #f2b01e;
   --pp-radius: 10px;
+  // Texto de estado: tons com contraste minimo de 4,5:1 (WCAG AA) sobre o proprio selo, no claro e no escuro.
+  --pp-green-text: light-dark(#0f6b39, #6fdc9f);
+  --pp-red-text: light-dark(#b3202a, #ff9a9d);
+  --pp-amber-text: light-dark(#7a4d00, #f6c85f);
+  --pp-blue-text: light-dark(#0f4fb5, #9cc3ff);
 }
 
 // ---- Layout das paginas do ParkingPro ----
@@ -80,6 +126,7 @@ body {
 .page-header__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
 }
@@ -100,12 +147,12 @@ a.pp-btn {
 
 // Sem isto o link "fantasma" herdaria o branco acima e sumiria sobre o fundo claro.
 a.pp-btn.pp-btn--ghost {
-  color: var(--pp-blue);
+  color: var(--pp-blue-text);
 }
 
 .pp-card__title a {
   font: 600 13px Inter, Roboto, sans-serif;
-  color: var(--pp-blue);
+  color: var(--pp-blue-text);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -135,7 +182,7 @@ a.pp-btn.pp-btn--ghost {
 }
 
 .pp-grid--4 {
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 
 .pp-grid--2 {
@@ -190,20 +237,20 @@ a.pp-btn.pp-btn--ghost {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  background: color-mix(in srgb, var(--pp-badge, var(--pp-blue)) 16%, transparent);
-  color: var(--pp-badge, var(--pp-blue));
+  background: color-mix(in srgb, var(--pp-badge, var(--pp-blue-text)) 12%, transparent);
+  color: var(--pp-badge, var(--pp-blue-text));
 }
 
 .pp-badge--ok {
-  --pp-badge: var(--pp-green);
+  --pp-badge: var(--pp-green-text);
 }
 
 .pp-badge--warn {
-  --pp-badge: #b7791f;
+  --pp-badge: var(--pp-amber-text);
 }
 
 .pp-badge--bad {
-  --pp-badge: var(--pp-red);
+  --pp-badge: var(--pp-red-text);
 }
 
 .pp-badge--muted {
@@ -258,9 +305,15 @@ a.pp-btn.pp-btn--ghost {
 }
 
 .pp-btn--ghost {
-  color: var(--pp-blue);
+  color: var(--pp-blue-text);
   background: transparent;
-  border: 1px solid var(--pp-blue);
+  border: 1px solid var(--pp-blue-text);
+}
+
+.pp-btn--perigo {
+  color: var(--pp-red-text);
+  background: transparent;
+  border: 1px solid var(--pp-red-text);
 }
 
 .pp-btn--small {
@@ -288,6 +341,135 @@ a.pp-btn.pp-btn--ghost {
     display: flex;
     gap: 8px;
   }
+}
+
+// ---- Pecas das telas de gestao ----
+.pp-link {
+  font-weight: 600;
+  color: var(--pp-blue-text);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.pp-voltar {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.pp-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  strong {
+    font:
+      700 26px/1.2 Inter,
+      Roboto,
+      sans-serif;
+  }
+}
+
+.pp-kpi--ok strong {
+  color: var(--pp-green-text);
+}
+.pp-kpi--bad strong {
+  color: var(--pp-red-text);
+}
+
+.pp-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--pp-yellow) 16%, var(--mat-sys-surface));
+  border: 1px solid color-mix(in srgb, var(--pp-yellow) 55%, transparent);
+  border-radius: var(--pp-radius);
+
+  > div {
+    flex: 1 1 220px;
+  }
+}
+
+.pp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pp-chip--ativo {
+  border-color: var(--pp-blue-text);
+  box-shadow: inset 0 0 0 1px var(--pp-blue-text);
+  background: color-mix(in srgb, var(--pp-blue) 10%, transparent);
+}
+
+.pp-abas {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  a {
+    padding: 10px 14px;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface-variant);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: 3px solid transparent;
+  }
+
+  a.ativa {
+    color: var(--pp-blue-text);
+    border-bottom-color: var(--pp-blue-text);
+  }
+}
+
+.pp-fatos {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 18px;
+  margin: 0;
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.pp-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--pp-blue-text);
+  outline-offset: 2px;
 }
 
 // ---- Padroes globais reutilizados pelas telas ----
@@ -558,6 +740,7 @@ main {
 
   .pp-btn,
   .pp-btn--small,
+  .pp-chip,
   .pp-input {
     min-height: 44px;
   }
@@ -572,14 +755,20 @@ main {
   }
 
   .page-header__text {
-    flex: 1 1 calc(100% - 52px);
+    flex: 1 1 0;
   }
 
   .page-header__title {
     font-size: 22px;
   }
 
+  // O sino fica na linha do titulo; as acoes da tela descem.
+  .page-header__sino {
+    order: 1;
+  }
+
   .page-header__actions {
+    order: 2;
     width: 100%;
 
     > * {

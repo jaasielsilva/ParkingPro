@@ -48,6 +48,7 @@ export class Atendimento implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isAdmin = this.auth.isAdmin;
+  protected readonly isGestao = this.auth.isGestao;
   protected readonly formatarTelefone = formatarTelefone;
   protected readonly formatarDocumento = formatarDocumento;
 

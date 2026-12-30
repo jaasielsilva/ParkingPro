@@ -10,6 +10,13 @@ export interface Pergunta {
   titulo: string;
   campo: string;
   confirmar: string;
+  /** Mensagem exibida se o campo ficar vazio; sem ela o campo e opcional. */
+  obrigatorio?: string;
+  /** "date" abre um seletor de data (yyyy-MM-dd). */
+  tipo?: 'text' | 'date';
+  valor?: string;
+  max?: string;
+  detalhe?: string;
 }
 
 /**
@@ -64,14 +71,17 @@ export class FeedbackService {
     return r.isConfirmed;
   }
 
-  /** Texto opcional. Devolve null se a pessoa cancelar. */
+  /** Devolve null se a pessoa cancelar. */
   async perguntar(p: Pergunta): Promise<string | null> {
     const Swal = await this.swal();
     const r = await Swal.fire({
       titleText: p.titulo,
-      input: 'text',
+      text: p.detalhe,
+      input: p.tipo ?? 'text',
       inputLabel: p.campo,
-      inputAttributes: { maxlength: '200' },
+      inputValue: p.valor ?? '',
+      inputAttributes: p.max ? { max: p.max } : { maxlength: '200' },
+      inputValidator: (v: unknown) => (p.obrigatorio && !String(v ?? '').trim() ? p.obrigatorio : undefined),
       showCancelButton: true,
       confirmButtonText: p.confirmar,
       cancelButtonText: 'Cancelar',

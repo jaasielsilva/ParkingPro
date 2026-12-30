@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { comPapel } from '../../core/auth/auth.testing';
 import { PROVIDE_PAGINACAO } from '../../core/i18n/paginator-pt';
 import { Clientes } from './clientes';
 
@@ -8,7 +10,7 @@ describe('Clientes', () => {
   it('pede 20 por pagina, avanca no servidor e volta para a primeira ao buscar', async () => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), PROVIDE_PAGINACAO],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), PROVIDE_PAGINACAO, comPapel('USER')],
     });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Clientes);
@@ -37,7 +39,11 @@ describe('Clientes', () => {
     const filtrado = pedido();
     expect(filtrado.request.params.get('page')).toBe('0');
     expect(filtrado.request.params.get('busca')).toBe('maria');
-    filtrado.flush(resposta);
+    filtrado.flush({ ...resposta, content: [{ id: 9, empresaId: 1, nome: 'Maria', documento: '***.456.789-**', vencidas: 2 }] });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('2 vencidas');
+    // Operador ve a lista mascarada, sem link para a ficha completa.
+    expect(el.querySelector('a[href="/clientes/9"]')).toBeNull();
     vi.useRealTimers();
   });
 });

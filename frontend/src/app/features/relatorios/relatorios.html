@@ -1,4 +1,4 @@
-<app-page-header title="Relatórios" subtitle="Entradas do mês por empresa">
+<app-page-header title="Relatórios" subtitle="Fechamento do mês por estacionamento">
   <input
     class="pp-input"
     type="month"
@@ -11,29 +11,23 @@
 <app-feedback [mensagem]="erro()" />
 
 @if (dados(); as d) {
-  <div class="pp-grid pp-grid--4">
-    <div class="pp-card">
-      <span class="hint">Recebido no mês</span><br /><strong class="pp-value-lg">{{
-        d.recebido.valor | currency: 'BRL'
-      }}</strong>
+  <section class="pp-grid pp-grid--4" aria-label="Totais do mês">
+    <div class="pp-card pp-kpi pp-kpi--ok">
+      <span class="hint">Entradas no mês (data do pagamento)</span><strong>{{ d.recebido?.valor | currency: 'BRL' }}</strong>
     </div>
-    <div class="pp-card">
-      <span class="hint">Mês anterior</span><br /><strong class="pp-value-lg">{{
-        d.recebido.mesAnterior | currency: 'BRL'
-      }}</strong>
+    <div class="pp-card pp-kpi">
+      <span class="hint">Entradas no mês anterior</span><strong>{{ d.recebido?.mesAnterior | currency: 'BRL' }}</strong>
     </div>
-    <div class="pp-card">
-      <span class="hint">Aguardando conferência</span><br /><strong class="pp-value-lg">{{
-        d.reconciliacao.aguardandoConferencia
-      }}</strong>
+    <div class="pp-card pp-kpi" [class.pp-kpi--bad]="d.cobrancas?.vencidas">
+      <span class="hint">Vencido</span><strong>{{ d.cobrancas?.vencido | currency: 'BRL' }}</strong>
     </div>
-  </div>
+  </section>
 
   <div class="pp-card pp-table-wrap pp-table-wrap--cards-sm pp-mb">
     <table class="pp-table">
       <thead>
         <tr>
-          <th>Empresa</th>
+          <th>Estacionamento</th>
           <th class="num">Recebido</th>
           <th class="num">% do total</th>
         </tr>
@@ -41,13 +35,13 @@
       <tbody>
         @for (e of d.porEmpresa; track e.empresaId) {
           <tr>
-            <td data-label="Empresa">{{ e.nome }}</td>
+            <td data-label="Estacionamento">{{ e.nome }}</td>
             <td data-label="Recebido" class="num">{{ e.recebido | currency: 'BRL' }}</td>
             <td data-label="% do total" class="num">{{ e.percentual }}%</td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="3" class="pp-empty">Sem empresas cadastradas.</td>
+            <td colspan="3" class="pp-empty">Nenhum estacionamento cadastrado.</td>
           </tr>
         }
       </tbody>
@@ -55,11 +49,15 @@
   </div>
 }
 
-<div class="pp-toolbar">
-  <button type="button" class="pp-btn pp-btn--ghost" (click)="exportarMensalidades()">
-    <mat-icon>download</mat-icon>Exportar mensalidades (CSV)
-  </button>
-  <button type="button" class="pp-btn pp-btn--ghost" (click)="exportarPagamentos()">
-    <mat-icon>download</mat-icon>Exportar pagamentos (CSV)
-  </button>
-</div>
+<section class="pp-card">
+  <h2 class="pp-card__title">Exportar para planilha (CSV)</h2>
+  <p class="hint pp-m0">Os arquivos têm dados pessoais: guarde só pelo tempo necessário. Cada exportação fica registrada.</p>
+  <div class="pp-acoes">
+    <button type="button" class="pp-btn pp-btn--ghost" [disabled]="ocupado()" (click)="exportar('cobrancas')">
+      <mat-icon>download</mat-icon>Cobranças do mês
+    </button>
+    <button type="button" class="pp-btn pp-btn--ghost" [disabled]="ocupado()" (click)="exportar('pagamentos')">
+      <mat-icon>download</mat-icon>Pagamentos do mês
+    </button>
+  </div>
+</section>

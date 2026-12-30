@@ -1,10 +1,12 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { mensagemDeErro } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
-import { Empresa, ResumoVagas, StatusVaga, Vaga } from '../../core/api/parking.models';
+import { ClienteResumo, Empresa, ResumoVagas, StatusVaga, Vaga } from '../../core/api/parking.models';
+import { EscolherCliente } from '../../shared/escolher-cliente/escolher-cliente';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { FeedbackService } from '../../core/feedback/feedback.service';
 import { Feedback } from '../../shared/feedback/feedback';
@@ -20,12 +22,12 @@ interface Bloco {
 }
 
 /**
- * Mapa de vagas por empresa, em blocos de 20 (duas fileiras e um corredor).
+ * Mapa de vagas de um estacionamento, em blocos de 20 (duas fileiras e um corredor).
  * Filtro e busca apenas esmaecem as demais vagas, para cada uma continuar no mesmo lugar.
  */
 @Component({
   selector: 'app-mapa-vagas',
-  imports: [Feedback, MatIconModule, MatMenuModule, PageHeader],
+  imports: [EscolherCliente, Feedback, RouterLink, MatIconModule, MatMenuModule, PageHeader],
   templateUrl: './mapa-vagas.html',
   styleUrl: './mapa-vagas.scss',
 })
@@ -40,9 +42,14 @@ export class MapaVagas implements OnInit {
     { status: 'RESERVADA', rotulo: 'Reservada', icone: 'lock' },
   ];
 
-  protected readonly isAdmin = computed(() => this.auth.user()?.papel === 'ADMIN');
-  protected readonly empresas = signal<Empresa[]>([]);
-  protected readonly empresaId = signal<number | undefined>(undefined);
+  /** Vem da rota /estacionamentos/:id. */
+  readonly id = input.required({ transform: numberAttribute });
+
+  protected readonly isAdmin = this.auth.isAdmin;
+  protected readonly empresa = signal<Empresa | null>(null);
+  /** Vaga esperando a escolha do mensalista. */
+  protected readonly vinculando = signal<Vaga | null>(null);
+  protected readonly ocupado = signal(false);
   protected readonly vagas = signal<Vaga[]>([]);
   protected readonly resumo = signal<ResumoVagas>({
     total: 0,
@@ -89,34 +96,41 @@ export class MapaVagas implements OnInit {
   });
 
   ngOnInit(): void {
-    this.api.empresas().subscribe((e) => {
-      this.empresas.set(e);
-      this.empresaId.set(e[0]?.id);
-      this.carregar();
+    this.api.empresas().subscribe({
+      next: (l) => this.empresa.set(l.find((e) => e.id === this.id()) ?? null),
+      error: () => undefined,
     });
+    this.carregar();
   }
 
-  protected escolher(valor: string): void {
-    this.empresaId.set(valor ? Number(valor) : undefined);
-    this.busca.set('');
-    this.carregar();
+  protected descricao(v: Vaga): string {
+    return `Vaga ${v.codigo}: ${v.status.toLowerCase()}${v.clienteNome ? ' · ' + v.clienteNome : ''}`;
   }
 
   protected destacada(v: Vaga): boolean {
     const filtro = this.filtro();
     const termo = this.busca().trim().toUpperCase();
-    return (!filtro || v.status === filtro) && (!termo || v.codigo.toUpperCase().includes(termo));
+    return (!filtro || v.status === filtro) && (!termo || v.codigo.toUpperCase().includes(termo) || !!v.clienteNome?.toUpperCase().includes(termo));
   }
 
   protected icone(status: StatusVaga): string {
     return this.opcoes.find((o) => o.status === status)!.icone;
   }
 
+  /** Muda o status mantendo o mensalista; liberar a vaga desfaz o vinculo. */
   protected definir(v: Vaga, status: StatusVaga): void {
-    if (v.status === status) return;
+    if (v.status !== status) this.gravar(v, status, status === 'LIVRE' ? null : v.clienteId);
+  }
+
+  protected vincular(v: Vaga, c: ClienteResumo): void {
+    this.gravar(v, v.status === 'LIVRE' ? 'OCUPADA' : v.status, c.id);
+  }
+
+  private gravar(v: Vaga, status: StatusVaga, clienteId: number | null): void {
     this.erro.set('');
-    this.api.alterarVaga(v.id, status).subscribe({
+    this.api.alterarVaga(v.id, status, clienteId).subscribe({
       next: () => {
+        this.vinculando.set(null);
         void this.feedback.sucesso(`Vaga ${v.codigo} atualizada`);
         this.carregar();
       },
@@ -125,21 +139,24 @@ export class MapaVagas implements OnInit {
   }
 
   protected gerar(): void {
-    const id = this.empresaId();
-    if (!id) return;
     this.erro.set('');
-    this.api.gerarVagas(id, this.quantidade()).subscribe({
+    this.ocupado.set(true);
+    this.api.gerarVagas(this.id(), this.quantidade()).subscribe({
       next: () => {
+        this.ocupado.set(false);
         void this.feedback.sucesso('Vagas criadas');
         this.carregar();
       },
-      error: (e) => this.erro.set(mensagemDeErro(e)),
+      error: (e) => {
+        this.ocupado.set(false);
+        this.erro.set(mensagemDeErro(e));
+      },
     });
   }
 
   private carregar(): void {
     this.erro.set('');
-    this.api.vagas(this.empresaId()).subscribe({
+    this.api.vagas(this.id()).subscribe({
       next: (m) => {
         this.vagas.set(m.vagas);
         this.resumo.set(m.resumo);

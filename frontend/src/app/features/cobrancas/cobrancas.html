@@ -1,0 +1,143 @@
+<app-page-header title="Cobranças" subtitle="Mensalidades, recebimentos e conferência">
+  @if (!todosOsMeses()) {
+    <input
+      class="pp-input"
+      type="month"
+      [value]="mes()"
+      (change)="mudarMes($any($event.target).value)"
+      aria-label="Mês de referência"
+    />
+  }
+  <button type="button" class="pp-btn pp-btn--ghost" (click)="alternarTodos()">
+    {{ todosOsMeses() ? 'Ver um mês' : 'Todos os meses' }}
+  </button>
+  @if (isAdmin()) {
+    <button type="button" class="pp-btn" [disabled]="ocupado()" (click)="conferirEmissao()">
+      <mat-icon>playlist_add</mat-icon>Emitir {{ nomeMes() }}
+    </button>
+  }
+</app-page-header>
+<app-abas grupo="cobrancas" />
+
+<app-feedback [mensagem]="erro()" />
+
+@if (previa(); as p) {
+  <section class="pp-card pp-mb" aria-labelledby="t-previa">
+    <h2 id="t-previa" class="pp-card__title">Conferir antes de emitir {{ nomeDaCompetencia(p.competencia) }}</h2>
+    <p class="pp-m0">
+      <strong>{{ p.novas }}</strong> cobrança(s) nova(s), total de <strong>{{ p.total | currency: 'BRL' }}</strong
+      >. {{ p.jaExistentes }} já emitida(s) não mudam.
+    </p>
+    @if (p.problemas.length) {
+      <p class="pp-mt">{{ p.problemas.length }} cliente(s) para revisar:</p>
+      <ul>
+        @for (x of p.problemas; track $index) {
+          <li>
+            <a class="pp-link" [routerLink]="['/clientes', x.clienteId]">{{ x.nome }}</a
+            >: {{ x.motivo }}
+          </li>
+        }
+      </ul>
+    }
+    <div class="pp-acoes">
+      <button type="button" class="pp-btn" [disabled]="ocupado() || !p.novas" (click)="emitir(p)">
+        {{ p.novas ? 'Emitir ' + p.novas + ' cobrança(s)' : 'Nada novo para emitir' }}
+      </button>
+      <button type="button" class="pp-btn pp-btn--ghost" (click)="previa.set(null)">Fechar</button>
+    </div>
+  </section>
+}
+
+@if (totais(); as t) {
+  <section class="pp-grid pp-grid--4" aria-label="Totais do mês">
+    <div class="pp-card pp-kpi pp-kpi--ok">
+      <span class="hint">Recebido destas cobranças</span><strong>{{ t.recebido | currency: 'BRL' }}</strong>
+    </div>
+    <div class="pp-card pp-kpi">
+      <span class="hint">A vencer</span><strong>{{ t.aVencer | currency: 'BRL' }}</strong>
+    </div>
+    <div class="pp-card pp-kpi" [class.pp-kpi--bad]="t.vencidas > 0">
+      <span class="hint">Vencido ({{ t.vencidas }})</span><strong>{{ t.vencido | currency: 'BRL' }}</strong>
+    </div>
+  </section>
+}
+
+<div class="pp-toolbar">
+  <div class="pp-chips" role="group" aria-label="Filtrar por situação">
+    @for (c of chips; track c.id) {
+      <button
+        type="button"
+        class="pp-chip"
+        [class.pp-chip--ativo]="filtro() === c.id"
+        [attr.aria-pressed]="filtro() === c.id"
+        (click)="escolherSituacao(c.id)"
+      >
+        {{ c.rotulo }}
+      </button>
+    }
+  </div>
+  @if (empresas().length > 1) {
+    <select class="pp-input" aria-label="Estacionamento" (change)="escolherEmpresa($any($event.target).value)">
+      <option value="">Todos os estacionamentos</option>
+      @for (e of empresas(); track e.id) {
+        <option [value]="e.id">{{ e.nome }}</option>
+      }
+    </select>
+  }
+  <input
+    class="pp-input"
+    type="search"
+    size="30"
+    placeholder="Buscar nome, CPF/CNPJ ou placa"
+    aria-label="Buscar cobranças"
+    (input)="buscar($any($event.target).value)"
+  />
+</div>
+
+<div class="pp-card pp-table-wrap pp-table-wrap--cards" [attr.aria-busy]="carregando()">
+  <table class="pp-table">
+    <thead>
+      <tr>
+        <th>Cliente</th>
+        <th>Estacionamento</th>
+        @if (todosOsMeses()) {
+          <th>Mês</th>
+        }
+        <th>Vencimento</th>
+        <th class="num">Valor</th>
+        <th>Situação</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of lista(); track m.id) {
+        <tr>
+          <td data-label="Cliente">
+            <a class="pp-link" [routerLink]="['/cobrancas', m.id]">{{ m.clienteNome }}</a>
+          </td>
+          <td data-label="Estacionamento">{{ nomeEmpresa(m.empresaId) }}</td>
+          @if (todosOsMeses()) {
+            <td data-label="Mês">{{ nomeDaCompetencia(m.competencia) }}</td>
+          }
+          <td data-label="Vencimento">{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
+          <td data-label="Valor" class="num">{{ m.valor | currency: 'BRL' }}</td>
+          <td data-label="Situação">
+            <span [class]="situacao(m).classe">{{ situacao(m).rotulo }}</span>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="pp-empty">
+            {{ carregando() ? 'Carregando…' : 'Nenhuma cobrança encontrada.' }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pagina()"
+    [pageSize]="tamanho()"
+    (page)="mudarPagina($event)"
+    aria-label="Paginação de cobranças"
+  />
+</div>

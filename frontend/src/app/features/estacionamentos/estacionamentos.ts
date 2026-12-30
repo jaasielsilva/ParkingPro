@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { formatarDocumento, mensagemDeErro } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
@@ -12,11 +13,11 @@ import { FeedbackService } from '../../core/feedback/feedback.service';
 import { Feedback } from '../../shared/feedback/feedback';
 
 @Component({
-  selector: 'app-empresas',
-  imports: [Feedback, ReactiveFormsModule, MatIconModule, MatPaginatorModule, PageHeader],
-  templateUrl: './empresas.html',
+  selector: 'app-estacionamentos',
+  imports: [Feedback, ReactiveFormsModule, RouterLink, MatIconModule, MatPaginatorModule, PageHeader],
+  templateUrl: './estacionamentos.html',
 })
-export class Empresas implements OnInit {
+export class Estacionamentos implements OnInit {
   private readonly api = inject(ParkingApi);
   private readonly feedback = inject(FeedbackService);
   private readonly fb = inject(FormBuilder);
@@ -31,6 +32,8 @@ export class Empresas implements OnInit {
     this.lista().slice(this.pagina() * this.tamanho(), (this.pagina() + 1) * this.tamanho()),
   );
   protected readonly editando = signal<Empresa | 'nova' | null>(null);
+  protected readonly carregando = signal(true);
+  protected readonly salvando = signal(false);
   protected readonly erro = signal('');
   protected readonly formatar = formatarDocumento;
 
@@ -59,6 +62,10 @@ export class Empresas implements OnInit {
     this.tamanho.set(e.pageSize);
   }
 
+  protected ocupacao(e: Empresa): number {
+    return e.vagas ? Math.round((e.ocupadas / e.vagas) * 100) : 0;
+  }
+
   protected salvar(): void {
     if (this.form.invalid) return this.form.markAllAsTouched();
     this.erro.set('');
@@ -68,13 +75,18 @@ export class Empresas implements OnInit {
       alvo && alvo !== 'nova'
         ? this.api.atualizarEmpresa(alvo.id, valor)
         : this.api.criarEmpresa(valor);
+    this.salvando.set(true);
     req.subscribe({
       next: () => {
+        this.salvando.set(false);
         this.editando.set(null);
-        void this.feedback.sucesso(alvo === 'nova' ? 'Empresa cadastrada' : 'Empresa atualizada');
+        void this.feedback.sucesso(alvo === 'nova' ? 'Estacionamento cadastrado' : 'Estacionamento atualizado');
         this.carregar();
       },
-      error: (e) => this.erro.set(mensagemDeErro(e)),
+      error: (e) => {
+        this.salvando.set(false);
+        this.erro.set(mensagemDeErro(e));
+      },
     });
   }
 
@@ -82,8 +94,14 @@ export class Empresas implements OnInit {
     this.api
       .empresas()
       .subscribe({
-        next: (l) => this.lista.set(l),
-        error: (e) => this.erro.set(mensagemDeErro(e)),
+        next: (l) => {
+          this.lista.set(l);
+          this.carregando.set(false);
+        },
+        error: (e) => {
+          this.carregando.set(false);
+          this.erro.set(mensagemDeErro(e));
+        },
       });
   }
 }

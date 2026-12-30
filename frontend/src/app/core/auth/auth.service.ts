@@ -25,6 +25,8 @@ export class AuthService {
 
   readonly user = this._user.asReadonly();
   readonly isAdmin = computed(() => this._user()?.papel === 'ADMIN');
+  /** Pode ver valores, cobrancas e a ficha completa do cliente (o servidor confere de novo). */
+  readonly isGestao = computed(() => this.isAdmin() || this._user()?.papel === 'FINANCEIRO');
 
   /** Token para o interceptor. */
   get token(): string | null {

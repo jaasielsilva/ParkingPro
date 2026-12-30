@@ -1,0 +1,93 @@
+<app-page-header [title]="titulo()" />
+<a class="pp-link pp-voltar" routerLink="/clientes">‹ Voltar aos clientes</a>
+
+<app-feedback [mensagem]="erro()" />
+
+@if (pronto()) {
+  <form class="pp-card pp-form pp-mb" [formGroup]="form" (ngSubmit)="salvar()">
+    <label
+      >Estacionamento
+      <select class="pp-input" formControlName="empresaId">
+        @for (e of empresas(); track e.id) {
+          <option [ngValue]="e.id">{{ e.nome }}</option>
+        }
+      </select>
+    </label>
+    <label>Nome <input class="pp-input" formControlName="nome" maxlength="150" /></label>
+    <label>CPF/CNPJ <input class="pp-input" formControlName="documento" maxlength="18" /></label>
+    <label>Placa <input class="pp-input" formControlName="placa" maxlength="8" /></label>
+    <label>Telefone <input class="pp-input" type="tel" formControlName="telefone" maxlength="20" /></label>
+    <label
+      >E-mail (para o comprovante)
+      <input class="pp-input" type="email" formControlName="email" maxlength="254"
+    /></label>
+    <label
+      >Mensalidade (R$)
+      <input class="pp-input" type="number" step="0.01" min="0.01" formControlName="valorMensalidade"
+    /></label>
+    <label
+      >Dia do vencimento
+      <input class="pp-input" type="number" min="1" max="28" formControlName="diaVencimento"
+    /></label>
+    <label
+      >Situação
+      <select class="pp-input" formControlName="ativo">
+        <option [ngValue]="true">Ativo</option>
+        <option [ngValue]="false">Inativo</option>
+      </select>
+    </label>
+    <div class="pp-form__actions">
+      <button class="pp-btn" type="submit" [disabled]="ocupado()">Salvar</button>
+    </div>
+  </form>
+}
+
+@if (cliente(); as c) {
+  <section class="pp-card pp-mb">
+    <h2 class="pp-card__title">Cobranças</h2>
+    <div class="pp-table-wrap pp-table-wrap--cards-sm">
+      <table class="pp-table">
+        <thead>
+          <tr>
+            <th>Mês</th>
+            <th>Vencimento</th>
+            <th class="num">Valor</th>
+            <th>Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of historico(); track m.id) {
+            <tr>
+              <td data-label="Mês"><a class="pp-link" [routerLink]="['/cobrancas', m.id]">{{ nomeDoMes(m.competencia) }}</a></td>
+              <td data-label="Vencimento">{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
+              <td data-label="Valor" class="num">{{ m.valor | currency: 'BRL' }}</td>
+              <td data-label="Situação"><span [class]="situacao(m).classe">{{ situacao(m).rotulo }}</span></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="pp-empty">Nenhuma cobrança emitida.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (isAdmin()) {
+    <section class="pp-card">
+      <h2 class="pp-card__title">Privacidade (LGPD)</h2>
+      <p class="hint pp-m0">
+        Para atender ao pedido do próprio cliente. Corrigir é no formulário acima. Abrir esta ficha, exportar e eliminar
+        ficam registrados na auditoria.
+      </p>
+      <div class="pp-acoes">
+        <button type="button" class="pp-btn pp-btn--ghost" [disabled]="ocupado()" (click)="exportar(c)">
+          <mat-icon>download</mat-icon>Exportar dados do cliente
+        </button>
+        <button type="button" class="pp-btn pp-btn--perigo" [disabled]="ocupado()" (click)="eliminar(c)">
+          Eliminar contatos
+        </button>
+      </div>
+    </section>
+  }
+}

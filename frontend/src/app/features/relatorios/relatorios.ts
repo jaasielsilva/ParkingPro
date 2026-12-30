@@ -1,22 +1,13 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { EMPTY, Observable, expand, reduce } from 'rxjs';
-import { baixarArquivo, mensagemDeErro, mesAtual, toCsv } from '../../core/api/format';
+import { baixarArquivo, mensagemDeErro, mesAtual } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
-import { Dashboard, Page } from '../../core/api/parking.models';
+import { Dashboard } from '../../core/api/parking.models';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { Feedback } from '../../shared/feedback/feedback';
 
-/** A exportacao precisa de tudo, nao so de uma pagina: percorre as paginas ate a ultima. */
-function todas<T>(pagina: (n: number) => Observable<Page<T>>): Observable<T[]> {
-  return pagina(0).pipe(
-    expand((p) => (p.page + 1 < p.totalPages ? pagina(p.page + 1) : EMPTY)),
-    reduce((itens, p) => itens.concat(p.content), [] as T[]),
-  );
-}
-
-/** Fechamento do mes: entrada por empresa e exportacao em CSV (so entradas; as saidas ficam fora do escopo). */
+/** Fechamento do mes: entrada por estacionamento e exportacao em CSV (so entradas; as saidas ficam fora do escopo). */
 @Component({
   selector: 'app-relatorios',
   imports: [Feedback, CurrencyPipe, MatIconModule, PageHeader],
@@ -27,6 +18,7 @@ export class Relatorios implements OnInit {
 
   protected readonly mes = signal(mesAtual());
   protected readonly dados = signal<Dashboard | null>(null);
+  protected readonly ocupado = signal(false);
   protected readonly erro = signal('');
 
   ngOnInit(): void {
@@ -40,50 +32,20 @@ export class Relatorios implements OnInit {
     }
   }
 
-  protected exportarMensalidades(): void {
-    this.erro.set('');
+  /** O arquivo e montado no servidor, que registra quem exportou. */
+  protected exportar(tipo: 'cobrancas' | 'pagamentos'): void {
     const mes = this.mes();
-    todas((n) => this.api.mensalidades(mes, 'TODAS', n, 200)).subscribe({
-      next: (l) =>
-        baixarArquivo(
-          `mensalidades-${this.mes()}.csv`,
-          toCsv([
-            ['Cliente', 'Documento', 'Competência', 'Vencimento', 'Valor', 'Situação'],
-            ...l.map((m) => [
-              m.clienteNome,
-              m.documento,
-              m.competencia,
-              m.vencimento,
-              m.valor.toFixed(2).replace('.', ','),
-              m.status,
-            ]),
-          ]),
-        ),
-      error: (e) => this.erro.set(mensagemDeErro(e)),
-    });
-  }
-
-  protected exportarPagamentos(): void {
     this.erro.set('');
-    todas((n) => this.api.pagamentos(n, 200)).subscribe({
-      next: (l) =>
-        baixarArquivo(
-          `pagamentos-${this.mes()}.csv`,
-          toCsv([
-            ['Data', 'Cliente', 'Documento', 'Valor', 'Origem', 'Situação'],
-            ...l
-              .filter((p) => p.pagoEm.startsWith(this.mes()))
-              .map((p) => [
-                p.pagoEm,
-                p.clienteNome,
-                p.documentoInformado,
-                p.valor.toFixed(2).replace('.', ','),
-                p.origem,
-                p.status,
-              ]),
-          ]),
-        ),
-      error: (e) => this.erro.set(mensagemDeErro(e)),
+    this.ocupado.set(true);
+    this.api.relatorio(tipo, mes).subscribe({
+      next: (arquivo) => {
+        this.ocupado.set(false);
+        baixarArquivo(`${tipo}-${mes}.csv`, arquivo);
+      },
+      error: (e) => {
+        this.ocupado.set(false);
+        this.erro.set(mensagemDeErro(e));
+      },
     });
   }
 

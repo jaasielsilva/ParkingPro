@@ -8,7 +8,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import * as QRCode from 'qrcode';
 import { apiErrorMessage } from '../../../core/auth/api-error';
-import { MfaSetup, PASSWORD_MAX, PASSWORD_MIN } from '../../../core/auth/auth.models';
+import { MfaSetup, PAPEL_ROTULO, PASSWORD_MAX, PASSWORD_MIN } from '../../../core/auth/auth.models';
+import { Abas } from '../../../shared/abas/abas';
 import { PageHeader } from '../../../shared/page-header/page-header';
 import { AuthService } from '../../../core/auth/auth.service';
 import { passwordsMatch } from '../../../shared/password-match';
@@ -16,7 +17,9 @@ import { Feedback } from '../../../shared/feedback/feedback';
 
 @Component({
   selector: 'app-security',
-  imports: [Feedback, 
+  imports: [
+    Abas,
+    Feedback,
     PageHeader,
     ReactiveFormsModule,
     MatCardModule,
@@ -34,6 +37,7 @@ export class Security {
   protected readonly auth = inject(AuthService);
 
   protected readonly passwordMin = PASSWORD_MIN;
+  protected readonly papelRotulo = PAPEL_ROTULO;
 
   // ---- MFA ----
   protected readonly mfaBusy = signal(false);

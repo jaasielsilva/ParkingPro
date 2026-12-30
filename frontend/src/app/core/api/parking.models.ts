@@ -1,3 +1,5 @@
+import { Papel } from '../auth/auth.models';
+
 export interface Page<T> {
   content: T[];
   page: number;
@@ -6,16 +8,35 @@ export interface Page<T> {
   totalPages: number;
 }
 
-export type SituacaoMensalidade = 'TODAS' | 'ABERTA' | 'VENCIDAS' | 'PAGA' | 'CANCELADA';
+export type SituacaoMensalidade = 'TODAS' | 'ABERTA' | 'A_VENCER' | 'VENCIDAS' | 'PAGA' | 'CANCELADA';
 
 export interface Empresa {
   id: number;
   nome: string;
   cnpj: string | null;
   ativa: boolean;
+  vagas: number;
+  ocupadas: number;
+  mensalistas: number;
 }
 
-export interface Cliente {
+/** Linha da lista: documento e telefone ja chegam mascarados do servidor. */
+export interface ClienteResumo {
+  id: number;
+  empresaId: number;
+  nome: string;
+  documento: string;
+  placa: string | null;
+  telefone: string | null;
+  temEmail: boolean;
+  valorMensalidade: number;
+  diaVencimento: number;
+  ativo: boolean;
+  vencidas: number;
+}
+
+/** Dados completos: cada abertura fica registrada na auditoria. */
+export interface ClienteFicha {
   id: number;
   empresaId: number;
   nome: string;
@@ -26,6 +47,16 @@ export interface Cliente {
   valorMensalidade: number;
   diaVencimento: number;
   ativo: boolean;
+}
+
+export interface Pessoa {
+  id: number;
+  nome: string;
+  email: string;
+  papel: Papel;
+  ativo: boolean;
+  convitePendente: boolean;
+  mfaAtivo: boolean;
 }
 
 export type StatusMensalidade = 'ABERTA' | 'PAGA' | 'CANCELADA';
@@ -42,6 +73,25 @@ export interface Mensalidade {
   status: StatusMensalidade;
   vencida: boolean;
   podeReenviar: boolean;
+  cancelamentoMotivo: string | null;
+}
+
+export interface ResumoCobrancas {
+  recebido: number;
+  aReceber: number;
+  aVencer: number;
+  vencido: number;
+  quantidade: number;
+  vencidas: number;
+}
+
+/** O que a emissao do mes vai fazer, para conferir antes de confirmar. */
+export interface PreviaEmissao {
+  competencia: string;
+  novas: number;
+  total: number;
+  jaExistentes: number;
+  problemas: { clienteId: number; nome: string; motivo: string }[];
 }
 
 export type StatusPagamento = 'CONFIRMADO' | 'EM_CONFERENCIA' | 'REJEITADO';
@@ -57,6 +107,8 @@ export interface Pagamento {
   status: StatusPagamento;
   documentoInformado: string | null;
   observacao: string | null;
+  /** Diferenca aceita na conferencia (valor pago menos valor cobrado). */
+  ajuste: number | null;
 }
 
 export interface Conciliacao {
@@ -76,6 +128,7 @@ export interface Vaga {
   codigo: string;
   status: StatusVaga;
   clienteId: number | null;
+  clienteNome: string | null;
 }
 
 export interface ResumoVagas {
@@ -99,8 +152,10 @@ export interface Dashboard {
     reservadas: number;
     ocupacaoPercentual: number;
   };
-  recebido: { valor: number; mesAnterior: number; variacaoPercentual: number | null };
-  reconciliacao: { baixadosHoje: number; valorBaixadoHoje: number; aguardandoConferencia: number };
+  /** Os campos financeiros vem nulos (ou vazios) para o operador. */
+  cobrancas: ResumoCobrancas | null;
+  recebido: { valor: number; mesAnterior: number; variacaoPercentual: number | null } | null;
+  reconciliacao: { baixadosHoje: number; valorBaixadoHoje: number; aguardandoConferencia: number } | null;
   ultimosPagamentos: {
     id: number;
     pagoEm: string;
@@ -159,10 +214,10 @@ export interface ClienteConversa {
   nome: string;
   documento: string;
   placa: string | null;
-  telefone: string | null;
   valorMensalidade: number;
-  mensalidadesAbertas: number;
-  totalAberto: number;
+  /** Nulo para o operador. */
+  mensalidadesAbertas: number | null;
+  totalAberto: number | null;
 }
 
 export interface PedidoConversa {

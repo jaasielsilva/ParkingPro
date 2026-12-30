@@ -1,0 +1,89 @@
+<app-page-header title="Estacionamentos" subtitle="Unidades, ocupação e mapa de vagas">
+  @if (isAdmin()) {
+    <button type="button" class="pp-btn" (click)="abrir('nova')">
+      <mat-icon>add</mat-icon>Novo estacionamento
+    </button>
+  }
+</app-page-header>
+
+<app-feedback [mensagem]="erro()" />
+
+@if (editando()) {
+  <form
+    class="pp-card pp-form pp-mb"
+    [formGroup]="form"
+    (ngSubmit)="salvar()"
+  >
+    <label>Nome <input class="pp-input" formControlName="nome" maxlength="150" /></label>
+    <label
+      >CNPJ (opcional)
+      <input class="pp-input" formControlName="cnpj" placeholder="00.000.000/0000-00"
+    /></label>
+    <label
+      >Situação
+      <select class="pp-input" formControlName="ativa">
+        <option [ngValue]="true">Ativo</option>
+        <option [ngValue]="false">Inativo</option>
+      </select>
+    </label>
+    <div class="pp-form__actions">
+      <button class="pp-btn" type="submit" [disabled]="salvando()">Salvar</button>
+      <button class="pp-btn pp-btn--ghost" type="button" (click)="editando.set(null)">
+        Cancelar
+      </button>
+    </div>
+  </form>
+}
+
+<div class="pp-card pp-table-wrap pp-table-wrap--cards">
+  <table class="pp-table">
+    <thead>
+      <tr>
+        <th>Unidade</th>
+        <th class="num">Vagas</th>
+        <th class="num">Ocupadas</th>
+        <th class="num">Mensalistas</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of visiveis(); track e.id) {
+        <tr>
+          <td data-label="Unidade">
+            <div>
+              <a class="pp-link" [routerLink]="['/estacionamentos', e.id]">{{ e.nome }}</a>
+              @if (!e.ativa) {
+                <span class="pp-badge pp-badge--muted">Inativo</span>
+              }
+              @if (e.cnpj) {
+                <br /><span class="hint">{{ formatar(e.cnpj) }}</span>
+              }
+            </div>
+          </td>
+          <td data-label="Vagas" class="num">{{ e.vagas }}</td>
+          <td data-label="Ocupadas" class="num">{{ e.ocupadas }} ({{ ocupacao(e) }}%)</td>
+          <td data-label="Mensalistas" class="num">{{ e.mensalistas }}</td>
+          <td class="num">
+            <a class="pp-btn pp-btn--ghost pp-btn--small" [routerLink]="['/estacionamentos', e.id]">Ver mapa</a>
+            @if (isAdmin()) {
+              <button class="pp-btn pp-btn--ghost pp-btn--small" type="button" (click)="abrir(e)">Editar</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="pp-empty">
+            {{ carregando() ? 'Carregando…' : 'Nenhum estacionamento cadastrado.' }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pagina()"
+    [pageSize]="tamanho()"
+    (page)="mudarPagina($event)"
+    aria-label="Paginação de estacionamentos"
+  />
+</div>

@@ -10,7 +10,8 @@ const VAGAS = Array.from({ length: 25 }, (_, i) => ({
   empresaId: 1,
   codigo: `V${String(i + 1).padStart(3, '0')}`,
   status: i === 0 ? 'LIVRE' : 'OCUPADA',
-  clienteId: null,
+  clienteId: i === 1 ? 5 : null,
+  clienteNome: i === 1 ? 'Maria Silva' : null,
 })).reverse();
 
 describe('MapaVagas', () => {
@@ -20,6 +21,7 @@ describe('MapaVagas', () => {
     });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(MapaVagas);
+    fixture.componentRef.setInput('id', '1');
     fixture.detectChanges();
     http.expectOne('/api/v1/empresas').flush([{ id: 1, nome: 'Centro', cnpj: null, ativa: true }]);
     http
@@ -43,7 +45,7 @@ describe('MapaVagas', () => {
   it('esmaece o que nao corresponde ao filtro, sem remover vagas', () => {
     const { fixture, el } = montar();
 
-    const livres = Array.from(el.querySelectorAll<HTMLButtonElement>('.filtro'))[1];
+    const livres = Array.from(el.querySelectorAll<HTMLButtonElement>('.pp-chip'))[1];
     livres.click();
     fixture.detectChanges();
 
@@ -59,10 +61,24 @@ describe('MapaVagas', () => {
 
     http.expectNone((r) => r.method === 'PATCH');
     const opcoes = document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item');
-    expect(opcoes.length).toBe(3);
+    expect(opcoes.length).toBe(4);
 
     opcoes[2].click();
     const req = http.expectOne('/api/v1/vagas/1/status');
-    expect(req.request.body).toEqual({ status: 'RESERVADA' });
+    expect(req.request.body).toEqual({ status: 'RESERVADA', clienteId: null });
+  });
+
+  it('mostra o mensalista e o mantem ao mudar o status; liberar desfaz o vinculo', () => {
+    const { fixture, http, el } = montar();
+    const vaga = el.querySelectorAll<HTMLButtonElement>('.vaga')[1];
+    expect(vaga.getAttribute('aria-label')).toBe('Vaga V002: ocupada · Maria Silva');
+
+    vaga.click();
+    fixture.detectChanges();
+    const opcoes = document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item');
+    opcoes[2].click();
+    expect(http.expectOne('/api/v1/vagas/2/status').request.body).toEqual({ status: 'RESERVADA', clienteId: 5 });
+    opcoes[0].click();
+    expect(http.expectOne('/api/v1/vagas/2/status').request.body).toEqual({ status: 'LIVRE', clienteId: null });
   });
 });

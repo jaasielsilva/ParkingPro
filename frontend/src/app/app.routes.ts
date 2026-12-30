@@ -1,6 +1,9 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/auth/auth.guards';
+import { authGuard, guestGuard, papelGuard } from './core/auth/auth.guards';
 import { Shell } from './layout/shell/shell';
+
+const gestao = [papelGuard('ADMIN', 'FINANCEIRO')];
+const admin = [papelGuard('ADMIN')];
 
 export const routes: Routes = [
   // ---- Telas publicas de autenticacao ----
@@ -44,13 +47,26 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       {
         path: 'inicio',
-        title: 'Dashboard',
+        title: 'Início',
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
       },
       {
-        path: 'empresas',
-        title: 'Empresas',
-        loadComponent: () => import('./features/empresas/empresas').then((m) => m.Empresas),
+        path: 'cobrancas',
+        title: 'Cobranças',
+        canActivate: gestao,
+        loadComponent: () => import('./features/cobrancas/cobrancas').then((m) => m.Cobrancas),
+      },
+      {
+        path: 'cobrancas/pagamentos',
+        title: 'Pagamentos',
+        canActivate: gestao,
+        loadComponent: () => import('./features/pagamentos/pagamentos').then((m) => m.Pagamentos),
+      },
+      {
+        path: 'cobrancas/:id',
+        title: 'Cobrança',
+        canActivate: gestao,
+        loadComponent: () => import('./features/cobrancas/detalhe/cobranca-detalhe').then((m) => m.CobrancaDetalhe),
       },
       {
         path: 'clientes',
@@ -58,15 +74,26 @@ export const routes: Routes = [
         loadComponent: () => import('./features/clientes/clientes').then((m) => m.Clientes),
       },
       {
-        path: 'mensalidades',
-        title: 'Mensalidades',
-        loadComponent: () =>
-          import('./features/mensalidades/mensalidades').then((m) => m.Mensalidades),
+        path: 'clientes/novo',
+        title: 'Novo cliente',
+        canActivate: gestao,
+        loadComponent: () => import('./features/clientes/ficha/cliente-ficha').then((m) => m.ClienteFichaPage),
       },
       {
-        path: 'pagamentos',
-        title: 'Pagamentos',
-        loadComponent: () => import('./features/pagamentos/pagamentos').then((m) => m.Pagamentos),
+        path: 'clientes/:id',
+        title: 'Cliente',
+        canActivate: gestao,
+        loadComponent: () => import('./features/clientes/ficha/cliente-ficha').then((m) => m.ClienteFichaPage),
+      },
+      {
+        path: 'estacionamentos',
+        title: 'Estacionamentos',
+        loadComponent: () => import('./features/estacionamentos/estacionamentos').then((m) => m.Estacionamentos),
+      },
+      {
+        path: 'estacionamentos/:id',
+        title: 'Mapa de vagas',
+        loadComponent: () => import('./features/mapa-vagas/mapa-vagas').then((m) => m.MapaVagas),
       },
       {
         path: 'atendimento',
@@ -74,26 +101,36 @@ export const routes: Routes = [
         loadComponent: () => import('./features/atendimento/atendimento').then((m) => m.Atendimento),
       },
       {
-        path: 'atendimento/configuracao',
-        title: 'Canal do WhatsApp',
-        loadComponent: () =>
-          import('./features/atendimento/configuracao/atendimento-config').then((m) => m.AtendimentoConfigPage),
-      },
-      {
-        path: 'mapa-vagas',
-        title: 'Mapa de Vagas',
-        loadComponent: () => import('./features/mapa-vagas/mapa-vagas').then((m) => m.MapaVagas),
-      },
-      {
         path: 'relatorios',
         title: 'Relatórios',
+        canActivate: gestao,
         loadComponent: () => import('./features/relatorios/relatorios').then((m) => m.Relatorios),
       },
       {
-        path: 'seguranca',
-        title: 'Configurações',
+        path: 'configuracoes',
+        title: 'Minha conta',
         loadComponent: () => import('./features/account/security/security').then((m) => m.Security),
       },
+      {
+        path: 'configuracoes/equipe',
+        title: 'Equipe',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/equipe/equipe').then((m) => m.Equipe),
+      },
+      {
+        path: 'configuracoes/whatsapp',
+        title: 'WhatsApp',
+        canActivate: admin,
+        loadComponent: () => import('./features/atendimento/configuracao/atendimento-config').then((m) => m.AtendimentoConfigPage),
+      },
+
+      // Enderecos antigos (favoritos, e-mails ja enviados e o app instalado no celular).
+      { path: 'mensalidades', redirectTo: 'cobrancas' },
+      { path: 'pagamentos', redirectTo: 'cobrancas/pagamentos' },
+      { path: 'empresas', redirectTo: 'estacionamentos' },
+      { path: 'mapa-vagas', redirectTo: 'estacionamentos' },
+      { path: 'seguranca', redirectTo: 'configuracoes' },
+      { path: 'atendimento/configuracao', redirectTo: 'configuracoes/whatsapp' },
       {
         path: '**',
         title: 'Página não encontrada',

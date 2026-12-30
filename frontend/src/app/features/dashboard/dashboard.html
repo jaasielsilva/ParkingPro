@@ -1,167 +1,111 @@
-<app-page-header title="Dashboard" subtitle="Visão geral do seu estacionamento">
-  <label class="dash__month">
-    <mat-icon>calendar_month</mat-icon>
+<app-page-header title="Início" [subtitle]="isGestao() ? 'O mês em todos os estacionamentos' : 'Ocupação dos estacionamentos'">
+  @if (isGestao()) {
     <input
+      class="pp-input"
       type="month"
       [value]="mes()"
       (change)="mudarMes($any($event.target).value)"
       aria-label="Mês de referência"
     />
-  </label>
+  }
 </app-page-header>
 
 <app-feedback [mensagem]="erro()" />
 
 @if (dados(); as d) {
+  @if (d.reconciliacao?.aguardandoConferencia; as n) {
+    <section class="pp-aviso">
+      <mat-icon aria-hidden="true">rule</mat-icon>
+      <div>
+        <strong>{{ n }} {{ n === 1 ? 'pagamento' : 'pagamentos' }} para conferir</strong><br />
+        O valor ou o pagador não bateu com a cobrança.
+      </div>
+      <a class="pp-btn pp-btn--small" routerLink="/cobrancas/pagamentos">Conferir agora</a>
+    </section>
+  }
+
   <section class="pp-grid pp-grid--4" aria-label="Indicadores">
-    <article class="pp-card kpi">
-      <span class="kpi__icon kpi__icon--blue"><mat-icon>directions_car</mat-icon></span>
-      <div>
-        <span class="kpi__label">Total de Vagas</span>
-        <strong class="kpi__value">{{ d.vagas.total }}</strong>
-        <span class="kpi__hint">100% da capacidade</span>
+    @if (d.cobrancas; as c) {
+      <div class="pp-card pp-kpi pp-kpi--ok">
+        <span class="hint">Recebido das cobranças do mês</span><strong>{{ c.recebido | currency: 'BRL' }}</strong>
       </div>
-    </article>
-    <article class="pp-card kpi">
-      <span class="kpi__icon kpi__icon--green"><mat-icon>directions_car</mat-icon></span>
-      <div>
-        <span class="kpi__label">Vagas Ocupadas</span>
-        <strong class="kpi__value">{{ d.vagas.ocupadas }}</strong>
-        <span class="kpi__hint kpi__hint--ok">{{ d.vagas.ocupacaoPercentual }}% de ocupação</span>
+      <div class="pp-card pp-kpi">
+        <span class="hint">A vencer</span><strong>{{ c.aVencer | currency: 'BRL' }}</strong>
       </div>
-      <div class="kpi__bar">
-        <i class="kpi__bar--green" [style.width.%]="d.vagas.ocupacaoPercentual"></i>
+      <div class="pp-card pp-kpi" [class.pp-kpi--bad]="c.vencidas > 0">
+        <span class="hint">Vencido ({{ c.vencidas }})</span><strong>{{ c.vencido | currency: 'BRL' }}</strong>
       </div>
-    </article>
-    <article class="pp-card kpi">
-      <span class="kpi__icon kpi__icon--slate"><mat-icon>directions_car</mat-icon></span>
-      <div>
-        <span class="kpi__label">Vagas Livres</span>
-        <strong class="kpi__value">{{ d.vagas.livres }}</strong>
-        <span class="kpi__hint"
-          >{{ d.vagas.total ? 100 - d.vagas.ocupacaoPercentual : 0 }}% disponíveis</span
-        >
+      <div class="pp-card pp-kpi">
+        <span class="hint">Ocupação</span><strong>{{ d.vagas.ocupacaoPercentual }}%</strong>
+        <span class="hint">{{ d.vagas.ocupadas }} de {{ d.vagas.total }} vagas</span>
       </div>
-      <div class="kpi__bar">
-        <i
-          class="kpi__bar--blue"
-          [style.width.%]="d.vagas.total ? 100 - d.vagas.ocupacaoPercentual : 0"
-        ></i>
+    } @else {
+      <div class="pp-card pp-kpi">
+        <span class="hint">Vagas livres</span><strong>{{ d.vagas.livres }}</strong>
       </div>
-    </article>
-    <article class="pp-card kpi">
-      <span class="kpi__icon kpi__icon--green"><mat-icon>attach_money</mat-icon></span>
-      <div>
-        <span class="kpi__label">Recebido no Mês</span>
-        <strong class="kpi__value kpi__value--money">{{
-          d.recebido.valor | currency: 'BRL'
-        }}</strong>
-        @if (d.recebido.variacaoPercentual !== null) {
-          <span
-            class="kpi__hint"
-            [class.kpi__hint--ok]="d.recebido.variacaoPercentual >= 0"
-            [class.kpi__hint--bad]="d.recebido.variacaoPercentual < 0"
-          >
-            <mat-icon class="kpi__arrow">{{
-              d.recebido.variacaoPercentual >= 0 ? 'arrow_upward' : 'arrow_downward'
-            }}</mat-icon>
-            {{ d.recebido.variacaoPercentual | number: '1.0-1' }}% em relação ao mês anterior
-          </span>
-        } @else {
-          <span class="kpi__hint">Sem mês anterior para comparar</span>
-        }
+      <div class="pp-card pp-kpi">
+        <span class="hint">Ocupadas</span><strong>{{ d.vagas.ocupadas }}</strong>
       </div>
-    </article>
+      <div class="pp-card pp-kpi">
+        <span class="hint">Reservadas</span><strong>{{ d.vagas.reservadas }}</strong>
+      </div>
+      <div class="pp-card pp-kpi">
+        <span class="hint">Ocupação</span><strong>{{ d.vagas.ocupacaoPercentual }}%</strong>
+      </div>
+    }
   </section>
 
-  <section class="dash__row">
-    <article class="pp-card dash__map">
-      <h2 class="pp-card__title">
-        <span><mat-icon>location_on</mat-icon>Mapa de Vagas</span>
-        <span class="legend">
-          <i class="dot dot--free"></i>Livre <i class="dot dot--occ"></i>Ocupada
-          <i class="dot dot--res"></i>Reservada
-        </span>
-      </h2>
+  @if (isGestao()) {
+    <div class="pp-grid pp-grid--2">
+      <section class="pp-card">
+        <h2 class="pp-card__title">
+          Precisam de atenção ({{ totalAtrasadas() }})
+          @if (totalAtrasadas()) {
+            <a routerLink="/cobrancas" [queryParams]="{ mes: 'todos', situacao: 'VENCIDAS' }">Ver todas</a>
+          }
+        </h2>
+        <ul class="linhas">
+          @for (m of atrasadas(); track m.id) {
+            <li>
+              <div>
+                <a class="pp-link" [routerLink]="['/cobrancas', m.id]">{{ m.clienteNome }}</a>
+                <span class="hint">venceu em {{ m.vencimento | date: 'dd/MM/yyyy' }}</span>
+              </div>
+              <strong>{{ m.valor | currency: 'BRL' }}</strong>
+            </li>
+          } @empty {
+            <li class="pp-empty">Nenhuma cobrança vencida.</li>
+          }
+        </ul>
+      </section>
+
+      <section class="pp-card">
+        <h2 class="pp-card__title">Últimos recebimentos <a routerLink="/cobrancas/pagamentos">Ver todos</a></h2>
+        <ul class="linhas">
+          @for (p of d.ultimosPagamentos; track p.id) {
+            <li>
+              <div>
+                <span>{{ p.clienteNome }}</span>
+                <span class="hint">{{ p.pagoEm | date: 'dd/MM/yyyy' }}</span>
+              </div>
+              <strong>{{ p.valor | currency: 'BRL' }}</strong>
+            </li>
+          } @empty {
+            <li class="pp-empty">Nenhum recebimento ainda.</li>
+          }
+        </ul>
+      </section>
+    </div>
+  } @else {
+    <section class="pp-card">
+      <h2 class="pp-card__title">Mapa de vagas <a routerLink="/estacionamentos">Todos os estacionamentos</a></h2>
       @if (patios().length) {
         <app-patio-mapa [patios]="patios()" />
       } @else {
-        <p class="pp-empty">
-          Nenhuma vaga cadastrada. <a routerLink="/mapa-vagas">Cadastrar vagas</a>
-        </p>
+        <p class="pp-empty">Nenhuma vaga cadastrada.</p>
       }
-    </article>
-
-    <div class="dash__side">
-      <article class="pp-card">
-        <h2 class="pp-card__title">
-          <span><mat-icon>sync</mat-icon>Reconciliação de Pagamentos</span>
-          <a routerLink="/pagamentos">Ver todos →</a>
-        </h2>
-        @if (d.reconciliacao.baixadosHoje > 0) {
-          <p class="banner banner--ok">
-            <mat-icon>check_circle</mat-icon>Pagamentos identificados automaticamente!
-          </p>
-        }
-        <div class="recon">
-          <mat-icon class="recon__check">check_circle</mat-icon>
-          <div>
-            <strong>{{ d.reconciliacao.baixadosHoje }} pagamentos</strong>
-            <span>foram baixados hoje</span>
-          </div>
-          <div class="recon__total">
-            <strong>{{ d.reconciliacao.valorBaixadoHoje | currency: 'BRL' }}</strong>
-            <span>ingressos</span>
-          </div>
-        </div>
-        <div class="banner banner--warn">
-          <mat-icon>schedule</mat-icon>
-          <div>
-            <strong>{{ d.reconciliacao.aguardandoConferencia }} pagamentos</strong>
-            <span>aguardando conferência</span>
-          </div>
-          <a class="pp-btn pp-btn--small" routerLink="/pagamentos">Ver pendências</a>
-        </div>
-      </article>
-
-      <article class="pp-card">
-        <h2 class="pp-card__title">
-          <span><mat-icon>credit_card</mat-icon>Últimos Pagamentos</span>
-          <a routerLink="/pagamentos">Ver todos →</a>
-        </h2>
-        <div class="pp-table-wrap pp-table-wrap--cards-sm">
-          <table class="pp-table">
-            <thead>
-              <tr>
-                <th>Data</th>
-                <th>Cliente</th>
-                <th class="num">Valor</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (p of d.ultimosPagamentos; track p.id) {
-                <tr>
-                  <td data-label="Data">{{ p.pagoEm | date: 'dd/MM/yyyy HH:mm' }}</td>
-                  <td data-label="Cliente">{{ p.clienteNome }}</td>
-                  <td data-label="Valor" class="num">{{ p.valor | currency: 'BRL' }}</td>
-                  <td data-label="Status">
-                    <span class="pp-badge pp-badge--ok"
-                      ><mat-icon class="badge-icon">check_circle</mat-icon>Pago</span
-                    >
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="4" class="pp-empty">Nenhum pagamento no período.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </article>
-    </div>
-  </section>
-
-
+    </section>
+  }
+} @else if (!erro()) {
+  <p class="pp-empty" role="status">Carregando…</p>
 }

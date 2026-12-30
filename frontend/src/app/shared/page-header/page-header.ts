@@ -1,11 +1,12 @@
 import { Component, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { LayoutService } from '../../layout/layout.service';
+import { Sino } from '../../layout/sino/sino';
 
-/** Cabecalho de pagina: botao do menu, titulo/subtitulo e acoes (projetadas) a direita. */
+/** Cabecalho de pagina: botao do menu, titulo/subtitulo, acoes (projetadas) e o sino a direita. */
 @Component({
   selector: 'app-page-header',
-  imports: [MatIconModule],
+  imports: [MatIconModule, Sino],
   template: `
     <header class="page-header">
       <button
@@ -23,6 +24,7 @@ import { LayoutService } from '../../layout/layout.service';
         }
       </div>
       <div class="page-header__actions"><ng-content /></div>
+      <app-sino class="page-header__sino" />
     </header>
   `,
 })

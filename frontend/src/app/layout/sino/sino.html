@@ -1,0 +1,65 @@
+<button
+  type="button"
+  class="sino"
+  cdkOverlayOrigin
+  #origem="cdkOverlayOrigin"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="aberto()"
+  [attr.aria-label]="'Notificações: ' + resumo()"
+  (click)="aberto.set(!aberto())"
+>
+  <mat-icon [class.balanca]="notificacoes.novas() > 0">notifications</mat-icon>
+  @if (notificacoes.total()) {
+    <span class="numero" aria-hidden="true">{{ numero() }}</span>
+  }
+</button>
+<span class="cdk-visually-hidden" role="status">{{ status() }}</span>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origem"
+  [cdkConnectedOverlayOpen]="aberto()"
+  [cdkConnectedOverlayPositions]="posicoes"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayViewportMargin]="12"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="aberto.set(false)"
+  (detach)="aberto.set(false)"
+>
+  <div class="painel" role="dialog" aria-label="Notificações" cdkTrapFocus cdkTrapFocusAutoCapture>
+    <div class="titulo">
+      <strong>Notificações</strong>
+      @if (notificacoes.total()) {
+        <button type="button" class="todas" (click)="lerTodas()">Marcar todas como lidas</button>
+      } @else {
+        <button type="button" class="todas" (click)="aberto.set(false)">Fechar</button>
+      }
+    </div>
+    <ul>
+      @for (a of notificacoes.avisos(); track a.id) {
+        <li>
+          <button type="button" class="corpo" (click)="abrir(a)">
+            <mat-icon aria-hidden="true">{{ icone(a) }}</mat-icon>
+            <span class="texto">
+              <strong>{{ a.titulo }}</strong>
+              <span>{{ a.mensagem }}</span>
+              <span class="hora">{{ quando(a.criadoEm) }}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="lida"
+            title="Marcar como lida"
+            [attr.aria-label]="'Marcar como lida: ' + a.titulo"
+            (click)="notificacoes.marcarLidas([a.id])"
+          >
+            <mat-icon aria-hidden="true">check</mat-icon>
+          </button>
+        </li>
+      } @empty {
+        <li class="vazio">Nenhuma notificação nova.</li>
+      }
+    </ul>
+  </div>
+</ng-template>

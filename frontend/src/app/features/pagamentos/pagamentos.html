@@ -1,4 +1,5 @@
-<app-page-header title="Pagamentos" subtitle="Reconciliação automática a partir da sua planilha" />
+<app-page-header title="Cobranças" subtitle="Mensalidades, recebimentos e conferência" />
+<app-abas grupo="cobrancas" />
 
 <app-feedback [mensagem]="erro()" />
 
@@ -36,24 +37,24 @@
 @if (pendentes().length) {
   <section class="pp-card pp-mb">
     <h2 class="pp-card__title">
-      <span><mat-icon>schedule</mat-icon>Aguardando conferência ({{ totalPendentes() }})</span>
+      <span><mat-icon>rule</mat-icon>Para conferir ({{ totalPendentes() }})</span>
     </h2>
     <div class="pp-table-wrap pp-table-wrap--cards">
       <table class="pp-table">
         <thead>
           <tr>
             <th>Data</th>
-            <th>Cliente / Documento</th>
+            <th>Quem pagou</th>
             <th class="num">Valor</th>
-            <th>Motivo</th>
-            <th>Ação</th>
+            <th>Por que parou aqui</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           @for (p of pendentes(); track p.id) {
             <tr>
               <td data-label="Data">{{ p.pagoEm | date: 'dd/MM/yyyy' }}</td>
-              <td data-label="Cliente / Documento">
+              <td data-label="Quem pagou">
                 <div>
                   {{ p.clienteNome || 'Não identificado' }}<br /><span class="hint">{{
                     formatar(p.documentoInformado)
@@ -61,36 +62,82 @@
                 </div>
               </td>
               <td data-label="Valor" class="num">{{ p.valor | currency: 'BRL' }}</td>
-              <td data-label="Motivo">{{ p.observacao }}</td>
-              <td data-label="Ação">
-                <div class="pp-toolbar pp-m0">
-                  @if (opcoes(p).length) {
-                    <select
-                      #sel
-                      class="pp-input"
-                      [attr.aria-label]="'Mensalidade quitada por ' + p.id"
-                    >
-                      <option value="">Quitar mensalidade…</option>
-                      @for (m of opcoes(p); track m.id) {
-                        <option [value]="m.id">
-                          {{ m.competencia }} · {{ m.valor | currency: 'BRL' }}
-                        </option>
-                      }
-                    </select>
-                    <button class="pp-btn pp-btn--small" type="button" (click)="confirmar(p, sel)">
-                      Confirmar
-                    </button>
-                  }
-                  <button
-                    class="pp-btn pp-btn--ghost pp-btn--small"
-                    type="button"
-                    (click)="rejeitar(p)"
-                  >
-                    Rejeitar
-                  </button>
-                </div>
+              <td data-label="Por que parou aqui">{{ p.observacao }}</td>
+              <td class="num">
+                <button
+                  class="pp-btn pp-btn--small"
+                  type="button"
+                  [disabled]="enviando()"
+                  [attr.aria-expanded]="conferindo()?.id === p.id"
+                  (click)="conferindo()?.id === p.id ? fechar() : conferir(p)"
+                >
+                  {{ conferindo()?.id === p.id ? 'Fechar' : 'Conferir' }}
+                </button>
               </td>
             </tr>
+            @if (conferindo()?.id === p.id) {
+              <tr>
+                <td colspan="5">
+                  <div class="painel">
+                    @if (cliente(); as c) {
+                      <p class="pp-m0">
+                        Cliente: <strong>{{ c.nome }}</strong>
+                        <button type="button" class="trocar" (click)="cliente.set(null); escolhida.set(null)">trocar</button>
+                      </p>
+                      @if (abertas(); as l) {
+                        @if (l.length) {
+                          <label>
+                            Cobrança quitada por este pagamento
+                            <select class="pp-input" (change)="escolher($any($event.target).value)">
+                              @for (m of l; track m.id) {
+                                <option [value]="m.id" [selected]="m.id === escolhida()?.id">
+                                  {{ m.competencia }} · {{ m.valor | currency: 'BRL' }}{{ m.vencida ? ' · vencida' : '' }}
+                                </option>
+                              }
+                            </select>
+                          </label>
+                        } @else {
+                          <p class="hint pp-m0">Este cliente não tem cobrança em aberto.</p>
+                        }
+                      } @else {
+                        <p class="hint pp-m0">Carregando…</p>
+                      }
+                    } @else {
+                      <p class="pp-m0">De qual cliente é este pagamento?</p>
+                      <app-escolher-cliente (escolhido)="usarCliente($event)" />
+                    }
+                    @if (precisaMotivo()) {
+                      <label>
+                        {{
+                          diferenca()
+                            ? 'Diferença de ' + (diferenca() | currency: 'BRL') + ': por que aceitar?'
+                            : 'O documento é de outro pagador: por que aceitar?'
+                        }}
+                        <input
+                          class="pp-input"
+                          maxlength="200"
+                          [value]="motivo()"
+                          (input)="motivo.set($any($event.target).value)"
+                        />
+                      </label>
+                    }
+                    <div class="pp-chips">
+                      <button
+                        class="pp-btn"
+                        type="button"
+                        [disabled]="enviando() || !escolhida() || (precisaMotivo() && !motivo().trim())"
+                        (click)="confirmar(p)"
+                      >
+                        {{ diferenca() ? 'Aceitar diferença' : 'Confirmar' }}
+                      </button>
+                      <button class="pp-btn pp-btn--perigo" type="button" [disabled]="enviando()" (click)="rejeitar(p)">
+                        Rejeitar
+                      </button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            }
           }
         </tbody>
       </table>
@@ -116,17 +163,17 @@
       <tbody>
         @for (p of todos(); track p.id) {
           <tr>
-            <td data-label="Data">{{ p.pagoEm | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td data-label="Data">{{ p.pagoEm | date: 'dd/MM/yyyy' }}</td>
             <td data-label="Cliente">{{ p.clienteNome || formatar(p.documentoInformado) || '—' }}</td>
             <td data-label="Valor" class="num">{{ p.valor | currency: 'BRL' }}</td>
-            <td data-label="Origem">{{ p.origem === 'PLANILHA' ? 'Planilha' : 'Manual' }}</td>
+            <td data-label="Origem">{{ origem(p) }}</td>
             <td data-label="Situação">
-              <span class="pp-badge" [class]="'pp-badge ' + classe(p)">{{ rotulo(p) }}</span>
+              <span [class]="situacao(p).classe">{{ situacao(p).rotulo }}</span>
             </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="pp-empty">Nenhum pagamento registrado.</td>
+            <td colspan="5" class="pp-empty">{{ carregando() ? 'Carregando…' : 'Nenhum pagamento registrado.' }}</td>
           </tr>
         }
       </tbody>

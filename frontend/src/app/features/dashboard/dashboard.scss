@@ -2,253 +2,31 @@
   display: block;
 }
 
-.dash__month {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  height: 40px;
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+.linhas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 
-  input {
-    font:
-      600 14px Inter,
-      Roboto,
-      sans-serif;
-    color: inherit;
-    background: none;
-    border: 0;
-    outline: none;
+  li:not(.pp-empty) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
   }
-}
 
-.kpi {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 4px 16px;
+  li:last-child {
+    border-bottom: 0;
+  }
 
   div {
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
-}
 
-.kpi__icon {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  color: #fff;
-  border-radius: 50%;
-
-  .mat-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 32px;
-  }
-}
-
-.kpi__icon--blue {
-  background: var(--pp-blue);
-}
-.kpi__icon--green {
-  background: var(--pp-green);
-}
-.kpi__icon--slate {
-  background: #5a6b8c;
-}
-
-.kpi__label {
-  font-weight: 500;
-}
-.kpi__value {
-  font:
-    700 32px/1.1 Inter,
-    Roboto,
-    sans-serif;
-}
-.kpi__value--money {
-  font-size: 28px;
-}
-.kpi__hint {
-  font-size: 13px;
-  color: var(--mat-sys-on-surface-variant);
-}
-.kpi__hint--ok {
-  color: var(--pp-green);
-  font-weight: 600;
-}
-.kpi__hint--bad {
-  color: var(--pp-red);
-  font-weight: 600;
-}
-
-.kpi__arrow {
-  width: 14px;
-  height: 14px;
-  font-size: 14px;
-  vertical-align: middle;
-}
-
-.kpi__bar {
-  grid-column: 1 / -1;
-  height: 5px;
-  background: var(--mat-sys-surface-container-high);
-  border-radius: 3px;
-  overflow: hidden;
-
-  i {
-    display: block;
-    height: 100%;
-  }
-}
-
-.kpi__bar--green {
-  background: var(--pp-green);
-}
-.kpi__bar--blue {
-  background: var(--pp-blue);
-}
-
-.dash__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.dash__side {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font:
-    400 13px Inter,
-    Roboto,
-    sans-serif;
-}
-
-.dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-left: 8px;
-  border-radius: 50%;
-}
-
-.dot--free {
-  background: var(--pp-green);
-}
-.dot--occ {
-  background: var(--pp-red);
-}
-.dot--res {
-  background: var(--pp-yellow);
-}
-.dash__map {
-  display: flex;
-  flex-direction: column;
-
-  .legend {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-
-    a {
-      margin-left: 8px;
-    }
-  }
-}
-
-.banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-
-  div {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-  }
-}
-
-.banner--ok {
-  color: var(--mat-sys-on-surface);
-  background: color-mix(in srgb, var(--pp-green) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--pp-green) 40%, transparent);
-
-  .mat-icon {
-    color: var(--pp-green);
-  }
-}
-
-.banner--warn {
-  margin: 10px 0 0;
-  background: color-mix(in srgb, var(--pp-yellow) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--pp-yellow) 45%, transparent);
-
-  .mat-icon {
-    color: #b7791f;
-  }
-}
-
-.recon {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 14px;
-
-  div {
-    display: flex;
-    flex-direction: column;
-  }
-}
-
-.recon__check {
-  width: 56px;
-  height: 56px;
-  font-size: 56px;
-  color: var(--pp-green);
-}
-.recon strong {
-  font-size: 18px;
-}
-.recon__total {
-  text-align: right;
-  padding-left: 14px;
-  border-left: 1px solid var(--mat-sys-outline-variant);
-}
-
-.badge-icon {
-  width: 14px;
-  height: 14px;
-  font-size: 14px;
-}
-
-@media (max-width: 1100px) {
-  .dash__row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
-  .recon {
-    grid-template-columns: auto 1fr;
-  }
-  .recon__total {
-    grid-column: 1 / -1;
-    text-align: left;
-    border: 0;
-    padding: 0;
+  strong {
+    white-space: nowrap;
   }
 }

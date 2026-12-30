@@ -8,6 +8,7 @@ import { ParkingApi } from '../../../core/api/parking.api';
 import { AtendimentoConfig, ConexaoWhatsapp, TokenWebhook } from '../../../core/api/parking.models';
 import { FeedbackService } from '../../../core/feedback/feedback.service';
 import { Feedback } from '../../../shared/feedback/feedback';
+import { Abas } from '../../../shared/abas/abas';
 import { PageHeader } from '../../../shared/page-header/page-header';
 
 interface Etapa {
@@ -22,7 +23,7 @@ interface Etapa {
  */
 @Component({
   selector: 'app-atendimento-config',
-  imports: [ReactiveFormsModule, RouterLink, MatIconModule, PageHeader, Feedback],
+  imports: [Abas, ReactiveFormsModule, RouterLink, MatIconModule, PageHeader, Feedback],
   templateUrl: './atendimento-config.html',
   styleUrl: './atendimento-config.scss',
 })

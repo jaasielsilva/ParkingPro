@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
-import { authGuard, guestGuard } from './auth.guards';
+import { authGuard, guestGuard, papelGuard } from './auth.guards';
+import { comPapel } from './auth.testing';
 import { AuthService } from './auth.service';
 
 describe('guards', () => {
@@ -34,6 +35,13 @@ describe('guards', () => {
   it('guestGuard manda quem ja esta logado para a raiz e libera visitante', () => {
     setup(true);
     expect(run(guestGuard)).toBeInstanceOf(UrlTree);
+  });
+
+  it('papelGuard libera o papel permitido e manda os outros para o inicio', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), comPapel('FINANCEIRO')] });
+    expect(run(papelGuard('ADMIN', 'FINANCEIRO'))).toBe(true);
+    const fora = run(papelGuard('ADMIN')) as UrlTree;
+    expect(TestBed.inject(Router).serializeUrl(fora)).toBe('/inicio');
   });
 
   it('guestGuard libera quem nao esta logado', () => {

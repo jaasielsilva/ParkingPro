@@ -19,19 +19,34 @@
     }
   </nav>
 
+  <!-- Uma linha so: conta, equipe, instalar o app e sair ficam no menu que abre daqui. -->
   <div class="side__foot">
-    @if (auth.user(); as user) {
-      <div class="side__user">
-        <mat-icon class="side__avatar">account_circle</mat-icon>
-        <div>
-          <strong>{{ user.nome }}</strong>
-          <span>{{ papelRotulo() }}</span>
-        </div>
-      </div>
-    }
-    <button type="button" class="side__item side__logout" (click)="auth.logout()">
-      <mat-icon>logout</mat-icon>
-      <span>Sair</span>
+    <button type="button" class="conta" [matMenuTriggerFor]="conta" #gatilho="matMenuTrigger">
+      <span class="conta__inicial" aria-hidden="true">{{ inicial() }}</span>
+      <span class="conta__texto">
+        <strong>{{ auth.user()?.nome ?? 'Minha conta' }}</strong>
+        <span>Minha conta</span>
+      </span>
+      <mat-icon class="conta__seta" [class.conta__seta--aberta]="gatilho.menuOpen">expand_less</mat-icon>
     </button>
+    <mat-menu #conta="matMenu" yPosition="above">
+      <p class="conta__papel">{{ papelRotulo() }}</p>
+      <a mat-menu-item routerLink="/configuracoes" (click)="navigated.emit()">
+        <mat-icon>key</mat-icon><span>Senha e segurança</span>
+      </a>
+      @if (auth.isAdmin()) {
+        <a mat-menu-item routerLink="/configuracoes/equipe" (click)="navigated.emit()">
+          <mat-icon>group</mat-icon><span>Equipe</span>
+        </a>
+      }
+      @if (instalar.disponivel()) {
+        <button type="button" mat-menu-item (click)="instalar.instalar()">
+          <mat-icon>download</mat-icon><span>Instalar o app</span>
+        </button>
+      }
+      <button type="button" mat-menu-item class="conta__sair" (click)="auth.logout()">
+        <mat-icon>logout</mat-icon><span>Sair</span>
+      </button>
+    </mat-menu>
   </div>
 </div>

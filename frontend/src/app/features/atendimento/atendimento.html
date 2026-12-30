@@ -1,6 +1,6 @@
 <app-page-header title="Atendimento" subtitle="Conversas do WhatsApp com seus clientes">
   @if (isAdmin()) {
-    <a class="pp-btn pp-btn--ghost" routerLink="/atendimento/configuracao"
+    <a class="pp-btn pp-btn--ghost" routerLink="/configuracoes/whatsapp"
       ><mat-icon>settings</mat-icon>Canal do WhatsApp</a
     >
   }
@@ -166,15 +166,21 @@
             <dd>{{ k.placa || '—' }}</dd>
             <dt>Mensalidade</dt>
             <dd>{{ k.valorMensalidade | currency: 'BRL' }}</dd>
-            <dt>Em aberto</dt>
-            <dd>
-              @if (k.mensalidadesAbertas > 0) {
-                {{ k.mensalidadesAbertas }} ({{ k.totalAberto | currency: 'BRL' }})
-              } @else {
-                Nenhuma
-              }
-            </dd>
+            <!-- O servidor manda nulo para o operador. -->
+            @if (k.mensalidadesAbertas !== null) {
+              <dt>Em aberto</dt>
+              <dd>
+                @if (k.mensalidadesAbertas > 0) {
+                  {{ k.mensalidadesAbertas }} ({{ k.totalAberto | currency: 'BRL' }})
+                } @else {
+                  Nenhuma
+                }
+              </dd>
+            }
           </dl>
+          @if (isGestao()) {
+            <a class="pp-link" [routerLink]="['/clientes', k.id]">Abrir cliente e cobranças</a>
+          }
         } @else {
           <p class="hint">Esse telefone não está no cadastro de clientes (ou aparece em mais de um cadastro).</p>
         }
