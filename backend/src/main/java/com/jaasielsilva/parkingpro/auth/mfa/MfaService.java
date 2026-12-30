@@ -58,6 +58,7 @@ public class MfaService {
         }
         byte[] secret = totp.newSecret();
         u.iniciarConfiguracaoMfa(cipher.encrypt(secret));
+        audit.sucesso(TipoEvento.MFA_CONFIGURACAO_INICIADA, u.getId(), u.getTenantId(), null);
         return new Setup(totp.base32(secret), totp.otpauthUri(issuer, u.getEmail(), secret));
     }
 

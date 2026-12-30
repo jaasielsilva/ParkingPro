@@ -131,7 +131,7 @@ public class PagamentoController {
         Map<Long, Cliente> porId = clientes.findByIdIn(lista.stream().map(Pagamento::getClienteId)
                 .filter(Objects::nonNull).distinct().toList()).stream().collect(Collectors.toMap(Cliente::getId, Function.identity()));
         // Pagador que so foi cadastrado depois da importacao: a conferencia ja o reconhece pelo documento.
-        Map<String, Cliente> porDocumento = clientes.findByDocumentoIn(lista.stream()
+        Map<String, Cliente> porDocumento = clientes.findByDocumentoInAndExcluidoEmIsNull(lista.stream()
                 .filter(p -> p.getStatus() == StatusPagamento.EM_CONFERENCIA && p.getClienteId() == null)
                 .map(Pagamento::getDocumentoInformado).filter(Objects::nonNull).distinct().toList())
                 .stream().collect(Collectors.toMap(Cliente::getDocumento, Function.identity()));

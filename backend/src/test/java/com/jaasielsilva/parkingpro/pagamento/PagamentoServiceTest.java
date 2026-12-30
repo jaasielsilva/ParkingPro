@@ -52,7 +52,7 @@ class PagamentoServiceTest {
     void setUp() {
         cliente = new Cliente(10L, "Maria", "12345678909", null, null, new BigDecimal("150.00"), 5);
         mensalidade = new Mensalidade(10L, 1L, LocalDate.of(2026, 12, 1), new BigDecimal("150.00"), LocalDate.of(2026, 12, 5));
-        when(clientes.findByDocumento("12345678909")).thenReturn(Optional.of(cliente));
+        when(clientes.findByDocumentoAndExcluidoEmIsNull("12345678909")).thenReturn(Optional.of(cliente));
         when(mensalidades.findByClienteIdAndStatusOrderByCompetenciaAsc(any(), eq(StatusMensalidade.ABERTA)))
                 .thenReturn(List.of(mensalidade));
         when(pagamentos.save(any(Pagamento.class))).thenAnswer(i -> i.getArgument(0));

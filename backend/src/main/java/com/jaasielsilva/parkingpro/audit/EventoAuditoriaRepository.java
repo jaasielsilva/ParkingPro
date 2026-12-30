@@ -1,10 +1,8 @@
 package com.jaasielsilva.parkingpro.audit;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface EventoAuditoriaRepository extends JpaRepository<EventoAuditoria, Long> {
-
-    Page<EventoAuditoria> findByTenantId(Long tenantId, Pageable pageable);
+/** Sem filtro automatico de tenant: toda consulta passa por {@link ConsultaAuditoriaService}, que o informa. */
+public interface EventoAuditoriaRepository extends JpaRepository<EventoAuditoria, Long>, JpaSpecificationExecutor<EventoAuditoria> {
 }

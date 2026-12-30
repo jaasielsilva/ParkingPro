@@ -2,6 +2,8 @@ package com.jaasielsilva.parkingpro.mensalidade;
 
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.empresa.Empresa;
+import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
 import com.jaasielsilva.parkingpro.shared.Documento;
 import com.jaasielsilva.parkingpro.shared.Fuso;
@@ -38,7 +40,7 @@ public class MensalidadeController {
     /** Valor de "mes" que lista todas as competencias (ex.: tudo que esta vencido). */
     static final String TODOS_OS_MESES = "todos";
 
-    public record MensalidadeResponse(Long id, Long empresaId, Long clienteId, String clienteNome, String documento,
+    public record MensalidadeResponse(Long id, Long empresaId, String empresaNome, Long clienteId, String clienteNome, String documento,
                                       String competencia, BigDecimal valor, LocalDate vencimento,
                                       StatusMensalidade status, boolean vencida, boolean podeReenviar,
                                       String cancelamentoMotivo) {
@@ -50,11 +52,14 @@ public class MensalidadeController {
     private final MensalidadeService service;
     private final MensalidadeRepository mensalidades;
     private final ClienteRepository clientes;
+    private final EmpresaRepository empresas;
 
-    public MensalidadeController(MensalidadeService service, MensalidadeRepository mensalidades, ClienteRepository clientes) {
+    public MensalidadeController(MensalidadeService service, MensalidadeRepository mensalidades, ClienteRepository clientes,
+                                 EmpresaRepository empresas) {
         this.service = service;
         this.mensalidades = mensalidades;
         this.clientes = clientes;
+        this.empresas = empresas;
     }
 
     /** Pagina as cobrancas da competencia (yyyy-MM; padrao: mes atual; "todos" = qualquer mes). */
@@ -125,10 +130,12 @@ public class MensalidadeController {
     private List<MensalidadeResponse> responder(List<Mensalidade> lista) {
         Map<Long, Cliente> porId = clientes.findByIdIn(lista.stream().map(Mensalidade::getClienteId).distinct().toList())
                 .stream().collect(Collectors.toMap(Cliente::getId, Function.identity()));
+        Map<Long, String> unidades = empresas.findByIdIn(lista.stream().map(Mensalidade::getEmpresaId).distinct().toList())
+                .stream().collect(Collectors.toMap(Empresa::getId, Empresa::getNome));
         LocalDate hoje = Fuso.hoje();
         return lista.stream().map(m -> {
             Cliente c = porId.get(m.getClienteId());
-            return new MensalidadeResponse(m.getId(), m.getEmpresaId(), m.getClienteId(),
+            return new MensalidadeResponse(m.getId(), m.getEmpresaId(), unidades.get(m.getEmpresaId()), m.getClienteId(),
                     c == null ? null : c.getNome(), c == null ? null : Documento.mascarar(c.getDocumento()),
                     YearMonth.from(m.getCompetencia()).toString(), m.getValor(), m.getVencimento(), m.getStatus(),
                     m.vencida(hoje), m.getStatus() == StatusMensalidade.PAGA && c != null && c.getEmail() != null,

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Administracao do atendimento: configuracao do canal/token do tenant e fila de pedidos da equipe. */
 @Service
@@ -95,9 +96,21 @@ public class AtendimentoService {
     }
 
     @Transactional
-    public Pedido atualizarPedido(Long id, StatusPedido status, String observacao) {
+    public Pedido atualizarPedido(Long id, StatusPedido status, String rawObservacao, AuthPrincipal user) {
         Pedido p = pedidos.findById(id).orElseThrow(() -> BusinessException.notFound("Pedido nao encontrado"));
-        p.atualizar(status, observacao == null || observacao.isBlank() ? null : observacao.trim());
+        String observacao = rawObservacao == null || rawObservacao.isBlank() ? null : rawObservacao.trim();
+        List<String> campos = new ArrayList<>();
+        if (p.getStatus() != status) {
+            campos.add("status");
+        }
+        if (!Objects.equals(p.getObservacao(), observacao)) {
+            campos.add("observacao");
+        }
+        if (!campos.isEmpty()) {
+            p.atualizar(status, observacao);
+            audit.sucesso(TipoEvento.ATENDIMENTO_PEDIDO_ALTERADO, user.userId(), user.tenantId(),
+                    "pedido=" + id + " status=" + status + " campos=" + String.join(",", campos));
+        }
         return p;
     }
 

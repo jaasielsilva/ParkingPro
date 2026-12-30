@@ -98,7 +98,7 @@ public class PagamentoService {
                 duplicados++;
                 continue;
             }
-            Optional<Cliente> cliente = clientes.findByDocumento(l.documento());
+            Optional<Cliente> cliente = clientes.findByDocumentoAndExcluidoEmIsNull(l.documento());
             Optional<Mensalidade> alvo = cliente.filter(Cliente::isAtivo).flatMap(c -> mensalidades
                     .findByClienteIdAndStatusOrderByCompetenciaAsc(c.getId(), StatusMensalidade.ABERTA).stream()
                     .filter(m -> m.getValor().compareTo(l.valor()) == 0).findFirst());

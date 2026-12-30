@@ -1,5 +1,6 @@
 package com.jaasielsilva.parkingpro.security;
 
+import com.jaasielsilva.parkingpro.audit.AcessoNegadoAuditor;
 import com.jaasielsilva.parkingpro.auth.session.SessaoRepository;
 import com.jaasielsilva.parkingpro.shared.ApiError;
 import com.jaasielsilva.parkingpro.shared.CorrelationIdFilter;
@@ -50,7 +51,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, SessaoRepository sessoes,
-                                    ObjectMapper mapper) throws Exception {
+                                    ObjectMapper mapper, AcessoNegadoAuditor acessoNegado) throws Exception {
         http
                 // Access token vai no header Authorization (nao em cookie) => sem CSRF nessas rotas.
                 // Os endpoints que usam o cookie de refresh exigem X-Requested-With e o cookie e SameSite=Strict.
@@ -77,8 +78,10 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
                                 write(res, mapper, HttpStatus.UNAUTHORIZED, "Nao autenticado"))
-                        .accessDeniedHandler((req, res, ex) ->
-                                write(res, mapper, HttpStatus.FORBIDDEN, "Acesso negado")))
+                        .accessDeniedHandler((req, res, ex) -> {
+                            acessoNegado.registrar(req);
+                            write(res, mapper, HttpStatus.FORBIDDEN, "Acesso negado");
+                        }))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, sessoes), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

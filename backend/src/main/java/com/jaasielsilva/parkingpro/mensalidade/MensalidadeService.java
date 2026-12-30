@@ -102,7 +102,7 @@ public class MensalidadeService {
         int novas = 0;
         int existentes = 0;
         List<Problema> problemas = new ArrayList<>();
-        for (Cliente c : clientes.findAllByAtivoTrue()) {
+        for (Cliente c : clientes.findAllByAtivoTrueAndExcluidoEmIsNull()) {
             if (jaTem.contains(c.getId())) {
                 existentes++;
                 continue;
@@ -124,7 +124,7 @@ public class MensalidadeService {
         Set<Long> jaTem = jaCobrados(mes);
         int geradas = 0;
         int existentes = 0;
-        for (Cliente c : clientes.findAllByAtivoTrue()) {
+        for (Cliente c : clientes.findAllByAtivoTrueAndExcluidoEmIsNull()) {
             if (jaTem.contains(c.getId())) {
                 existentes++;
                 continue;
