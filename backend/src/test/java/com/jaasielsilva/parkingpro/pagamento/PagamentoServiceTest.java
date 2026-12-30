@@ -28,6 +28,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -112,13 +114,78 @@ class PagamentoServiceTest {
 
     @Test
     void linhaRepetidaNaoGeraNovoPagamento() {
-        when(pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(eq("12345678909"), any(), any())).thenReturn(true);
+        when(pagamentos.existsByChaveExterna(any())).thenReturn(true);
 
         var r = service.conciliar("12345678909;150,00;10/12/2026", user);
 
         assertThat(r.duplicados()).isEqualTo(1);
         assertThat(r.baixados()).isZero();
         assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+    }
+
+    @Test
+    void linhaImportadaAntesDaChaveExternaContinuaDuplicada() {
+        when(pagamentos.existsByDocumentoInformadoAndValorAndPagoEmAndOrigemAndChaveExternaIsNull(eq("12345678909"),
+                any(), any(), eq(OrigemPagamento.PLANILHA))).thenReturn(true);
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.duplicados()).isEqualTo(1);
+        verify(pagamentos, never()).save(any());
+    }
+
+    @Test
+    void doisPagamentosIguaisNoMesmoArquivoEntramOsDois() {
+        Mensalidade novembro = new Mensalidade(10L, 1L, LocalDate.of(2026, 11, 1), new BigDecimal("150.00"), LocalDate.of(2026, 11, 5));
+        when(mensalidades.findByClienteIdAndStatusOrderByCompetenciaAsc(any(), eq(StatusMensalidade.ABERTA)))
+                .thenReturn(List.of(novembro, mensalidade))
+                .thenReturn(List.of(mensalidade));
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026\n12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.baixados()).isEqualTo(2);
+        assertThat(r.duplicados()).isZero();
+        assertThat(novembro.getStatus()).isEqualTo(StatusMensalidade.PAGA);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.PAGA);
+        ArgumentCaptor<Pagamento> salvos = ArgumentCaptor.forClass(Pagamento.class);
+        verify(pagamentos, times(2)).save(salvos.capture());
+        assertThat(salvos.getAllValues()).extracting(Pagamento::getChaveExterna).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void reenviarArquivoComLinhasIguaisNaoDuplicaNenhuma() {
+        when(pagamentos.existsByChaveExterna(any())).thenReturn(true);
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026\n12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.duplicados()).isEqualTo(2);
+        verify(pagamentos, never()).save(any());
+    }
+
+    @Test
+    void primeiraOcorrenciaMantemAChaveDosArquivosJaImportados() {
+        service.conciliar("12345678909;150,00;10/12/2026", user);
+
+        String esperada = "planilha:" + com.jaasielsilva.parkingpro.shared.Hashing.sha256Hex("12345678909:150.00:2026-12-10");
+        verify(pagamentos).existsByChaveExterna(esperada);
+    }
+
+    @Test
+    void rejeitadoVoltaParaAConferencia() {
+        Pagamento p = emConferencia("150.00", "12345678909");
+        service.rejeitar(5L, "engano", user);
+
+        service.reabrir(5L, user);
+
+        assertThat(p.getStatus()).isEqualTo(StatusPagamento.EM_CONFERENCIA);
+        assertThat(p.getObservacao()).contains("Devolvido");
+    }
+
+    @Test
+    void soRejeitadoPodeVoltarParaAConferencia() {
+        emConferencia("150.00", "12345678909");
+
+        assertThatThrownBy(() -> service.reabrir(5L, user)).isInstanceOf(BusinessException.class);
     }
 
     @Test

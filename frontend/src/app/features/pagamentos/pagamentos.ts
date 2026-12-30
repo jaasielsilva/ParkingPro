@@ -18,7 +18,16 @@ const MAX_BYTES = 900_000;
 /** Reconciliacao: importa a planilha (CSV), da baixa no que reconhece e deixa o resto para conferencia. */
 @Component({
   selector: 'app-pagamentos',
-  imports: [Abas, EscolherCliente, Feedback, CurrencyPipe, DatePipe, MatIconModule, MatPaginatorModule, PageHeader],
+  imports: [
+    Abas,
+    EscolherCliente,
+    Feedback,
+    CurrencyPipe,
+    DatePipe,
+    MatIconModule,
+    MatPaginatorModule,
+    PageHeader,
+  ],
   templateUrl: './pagamentos.html',
   styleUrl: './pagamentos.scss',
 })
@@ -54,7 +63,9 @@ export class Pagamentos implements OnInit {
   });
   /** O servidor exige o motivo quando o valor ou o pagador nao batem; aqui so pedimos antes. */
   protected readonly precisaMotivo = computed(
-    () => !!this.escolhida() && (this.diferenca() !== 0 || this.conferindo()?.clienteId !== this.cliente()?.id),
+    () =>
+      !!this.escolhida() &&
+      (this.diferenca() !== 0 || this.conferindo()?.clienteId !== this.cliente()?.id),
   );
 
   ngOnInit(): void {
@@ -149,6 +160,23 @@ export class Pagamentos implements OnInit {
     this.enviando.set(true);
     this.api.rejeitarPagamento(p.id, motivo).subscribe({
       next: () => this.concluir('Pagamento rejeitado'),
+      error: (e) => this.falhou(e),
+    });
+  }
+
+  /** Rejeitado por engano ou pagador cadastrado depois: volta para a fila de conferencia. */
+  protected async reabrir(p: Pagamento): Promise<void> {
+    const sim = await this.feedback.confirmar({
+      titulo: 'Devolver para a conferência?',
+      mensagem:
+        'O pagamento volta para a lista "Para conferir", onde você pode confirmar a cobrança que ele quita.',
+      confirmar: 'Devolver',
+    });
+    if (!sim) return;
+    this.erro.set('');
+    this.enviando.set(true);
+    this.api.reabrirPagamento(p.id).subscribe({
+      next: () => this.concluir('Pagamento devolvido para a conferência'),
       error: (e) => this.falhou(e),
     });
   }

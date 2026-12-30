@@ -241,7 +241,7 @@ Os scripts `009`, `016` e `017` alteram dados existentes: faça backup antes e v
 | `GET /mensalidades/{id}`, `/resumo?mes=`, `/abertas?mes=&clienteId=`, `/cliente/{clienteId}` | `ADMIN`, `FINANCEIRO` | Detalhe, totais do mês, em aberto e histórico do cliente |
 | `GET /mensalidades/previa?mes=`, `POST /mensalidades/gerar?mes=`, `POST /mensalidades/{id}/cancelar` | `ADMIN` | Prévia, emissão e cancelamento com motivo |
 | `GET /pagamentos?status=` (paginado), `GET /pagamentos/mensalidade/{mensalidadeId}` | `ADMIN`, `FINANCEIRO` | Recebimentos |
-| `POST /pagamentos/baixa`, `/comprovante`, `/conciliacao`, `/{id}/confirmar`, `/{id}/rejeitar` | `ADMIN`, `FINANCEIRO` | Baixa manual, reenvio do comprovante, planilha e conferência |
+| `POST /pagamentos/baixa`, `/comprovante`, `/conciliacao`, `/{id}/confirmar`, `/{id}/rejeitar`, `/{id}/reabrir` | `ADMIN`, `FINANCEIRO` | Baixa manual, reenvio do comprovante, planilha e conferência |
 | `GET /relatorios/cobrancas.csv?mes=`, `/relatorios/pagamentos.csv?mes=` | `ADMIN`, `FINANCEIRO` | CSV do mês (auditado) |
 | `GET /relatorios/titular/{clienteId}` | `ADMIN` | Dados do titular em JSON (auditado) |
 | `GET /notificacoes`, `POST /notificacoes/lidas` (`{ids}`) | autenticado | Avisos não lidos do próprio usuário (até 50) e marcar como lidos |

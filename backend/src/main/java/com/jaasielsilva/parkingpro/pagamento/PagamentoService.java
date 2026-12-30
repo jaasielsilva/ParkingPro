@@ -24,7 +24,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -89,12 +91,18 @@ public class PagamentoService {
         int conferencia = 0;
         int duplicados = 0;
         BigDecimal total = BigDecimal.ZERO;
+        Map<String, Integer> vistas = new HashMap<>();
         for (PlanilhaParser.Linha l : lida.linhas()) {
             Instant pagoEm = Fuso.inicioDoDia(l.data());
-            // Resumo (hash) da linha: a chave nao pode espalhar o documento por mais uma coluna.
-            String chave = "planilha:" + Hashing.sha256Hex(l.documento() + ":" + l.valor().toPlainString() + ":" + l.data());
-            if (pagamentos.existsByChaveExterna(chave)
-                    || pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(l.documento(), l.valor(), pagoEm)) {
+            // Resumo (hash) da linha: a chave nao pode espalhar o documento por mais uma coluna. Duas linhas iguais no
+            // mesmo arquivo sao dois pagamentos (ex.: dois Pix no mesmo dia): a partir da segunda, a chave leva o numero
+            // da ocorrencia. A primeira mantem a chave de sempre, para os arquivos ja importados continuarem reconhecidos.
+            String dados = l.documento() + ":" + l.valor().toPlainString() + ":" + l.data();
+            int ocorrencia = vistas.merge(dados, 1, Integer::sum);
+            String chave = "planilha:" + Hashing.sha256Hex(ocorrencia == 1 ? dados : dados + "#" + ocorrencia);
+            if (pagamentos.existsByChaveExterna(chave) || (ocorrencia == 1 && pagamentos
+                    .existsByDocumentoInformadoAndValorAndPagoEmAndOrigemAndChaveExternaIsNull(l.documento(), l.valor(),
+                            pagoEm, OrigemPagamento.PLANILHA))) {
                 duplicados++;
                 continue;
             }
@@ -176,6 +184,18 @@ public class PagamentoService {
         Pagamento p = pagamentos.findById(pagamentoId).orElseThrow(() -> BusinessException.notFound("Pagamento nao encontrado"));
         p.rejeitar(motivo == null || motivo.isBlank() ? "Rejeitado na conferencia" : motivo.trim());
         registrar(TipoEvento.PAGAMENTO_CONFERIDO, user, "rejeitado pagamento=" + p.getId());
+        return p;
+    }
+
+    /**
+     * Devolve um rejeitado para a conferencia. Reimportar a planilha nao serve para isso: a linha ja tem chave e conta
+     * como importada. Na conferencia, o pagador cadastrado depois ja aparece reconhecido pelo documento.
+     */
+    @Transactional
+    public Pagamento reabrir(Long pagamentoId, AuthPrincipal user) {
+        Pagamento p = pagamentos.findById(pagamentoId).orElseThrow(() -> BusinessException.notFound("Pagamento nao encontrado"));
+        p.reabrir("Devolvido para a conferencia");
+        registrar(TipoEvento.PAGAMENTO_CONFERIDO, user, "reaberto pagamento=" + p.getId());
         return p;
     }
 

@@ -18,7 +18,13 @@ const PENDENTE = {
 };
 
 describe('Pagamentos', () => {
-  const pagina = (content: unknown[]) => ({ content, page: 0, size: 20, totalElements: content.length, totalPages: 1 });
+  const pagina = (content: unknown[]) => ({
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: 1,
+  });
 
   function montar(pendente: object, resposta: string | null = null) {
     const feedback = { perguntar: vi.fn().mockResolvedValue(resposta), sucesso: vi.fn() };
@@ -40,7 +46,8 @@ describe('Pagamentos', () => {
     }
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const botao = (texto: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(texto))!;
+    const botao = (texto: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(texto))!;
     botao('Conferir').click();
     fixture.detectChanges();
     return { http, fixture, el, botao };
@@ -75,7 +82,9 @@ describe('Pagamentos', () => {
     const { http, fixture, botao } = montar(PENDENTE, 'pago em duplicidade');
     botao('Rejeitar').click();
     await fixture.whenStable();
-    expect(http.expectOne('/api/v1/pagamentos/7/rejeitar').request.body).toEqual({ motivo: 'pago em duplicidade' });
+    expect(http.expectOne('/api/v1/pagamentos/7/rejeitar').request.body).toEqual({
+      motivo: 'pago em duplicidade',
+    });
   });
 
   it('nao rejeita quando o alerta e cancelado', async () => {
@@ -83,5 +92,43 @@ describe('Pagamentos', () => {
     botao('Rejeitar').click();
     await fixture.whenStable();
     http.expectNone('/api/v1/pagamentos/7/rejeitar');
+  });
+
+  it('devolve um rejeitado do historico para a conferencia', async () => {
+    const feedback = { confirmar: vi.fn().mockResolvedValue(true), sucesso: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        PROVIDE_PAGINACAO,
+        comPapel('FINANCEIRO'),
+        { provide: FeedbackService, useValue: feedback },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Pagamentos);
+    fixture.detectChanges();
+    const rejeitado = { ...PENDENTE, id: 9, status: 'REJEITADO' };
+    for (const r of http.match((q) => q.url === '/api/v1/pagamentos')) {
+      r.flush(
+        pagina(
+          r.request.params.has('status')
+            ? []
+            : [rejeitado, { ...PENDENTE, id: 8, status: 'CONFIRMADO' }],
+        ),
+      );
+    }
+    fixture.detectChanges();
+    const botoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].filter(
+      (b) => b.textContent?.includes('Devolver à conferência'),
+    );
+    expect(botoes).toHaveLength(1);
+    botoes[0].click();
+    await fixture.whenStable();
+    expect(feedback.confirmar).toHaveBeenCalled();
+    http
+      .expectOne('/api/v1/pagamentos/9/reabrir')
+      .flush({ ...rejeitado, status: 'EM_CONFERENCIA' });
   });
 });

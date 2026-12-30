@@ -20,7 +20,8 @@ Qualquer usuário logado via o cadastro completo dos clientes e dava baixa. Duas
 **Pagamentos**
 - `pagamento` tem `@Version`: de duas conferências simultâneas, uma recebe 409.
 - O banco garante no máximo um pagamento `CONFIRMADO` por mensalidade (índice único filtrado, script `016`). Se já houver repetidos, o script mantém o primeiro e devolve os outros à conferência, sem apagar nada.
-- `chave_externa` é única por conta. Hoje é o hash da linha da planilha; depois será o número da cobrança no provedor.
+- `chave_externa` é única por conta. Hoje é o hash da linha da planilha; depois será o número da cobrança no provedor. A primeira ocorrência de uma linha usa o hash de documento + valor + data; a segunda linha igual no mesmo arquivo (dois Pix no mesmo dia) acrescenta `#2`, e assim por diante. Assim os dois entram e o reenvio do arquivo continua sem duplicar.
+- Pagamento rejeitado guarda a chave, então reimportar a linha não o traz de volta. Para corrigir uma rejeição (engano, ou pagador cadastrado depois), o financeiro usa "Devolver à conferência" (`POST /pagamentos/{id}/reabrir`), que fica na auditoria.
 - Valor diferente ou documento de outro pagador só é aceito com motivo. A diferença fica em `pagamento.ajuste`, o motivo em `observacao`, e a auditoria registra os dois fatos sem dados pessoais.
 - Linha de planilha igual a uma baixa manual do mesmo cliente e valor, com até 5 dias de distância, vai para conferência como possível repetição.
 - Cancelar cobrança exige motivo e só vale para cobrança em aberto.

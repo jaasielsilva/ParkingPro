@@ -117,6 +117,11 @@ public class PagamentoController {
         return um(service.rejeitar(id, req.motivo(), user));
     }
 
+    @PostMapping("/{id}/reabrir")
+    public PagamentoResponse reabrir(@PathVariable Long id, @AuthenticationPrincipal AuthPrincipal user) {
+        return um(service.reabrir(id, user));
+    }
+
     /** Mascarado, exceto na conferencia de pagador sem cadastro: ali o documento e a unica forma de saber quem pagou. */
     private static String documento(Pagamento p, Cliente c) {
         boolean semCadastro = p.getStatus() == StatusPagamento.EM_CONFERENCIA && c == null;

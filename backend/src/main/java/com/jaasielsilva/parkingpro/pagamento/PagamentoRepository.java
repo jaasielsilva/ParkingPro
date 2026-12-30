@@ -47,7 +47,9 @@ public interface PagamentoRepository extends TenantScopedRepository<Pagamento> {
 
     List<Pagamento> findByPagoEmGreaterThanEqualAndPagoEmLessThanOrderByPagoEmAscIdAsc(Instant de, Instant ate);
 
-    boolean existsByDocumentoInformadoAndValorAndPagoEm(String documento, BigDecimal valor, Instant pagoEm);
+    /** Linha de planilha importada antes da chave externa (script 016): sem chave, so da para reconhecer pelos dados. */
+    boolean existsByDocumentoInformadoAndValorAndPagoEmAndOrigemAndChaveExternaIsNull(String documento, BigDecimal valor,
+                                                                                    Instant pagoEm, OrigemPagamento origem);
 
     @Query("select coalesce(sum(p.valor), 0) from Pagamento p "
             + "where p.status = com.jaasielsilva.parkingpro.pagamento.StatusPagamento.CONFIRMADO and p.pagoEm >= :de and p.pagoEm < :ate")

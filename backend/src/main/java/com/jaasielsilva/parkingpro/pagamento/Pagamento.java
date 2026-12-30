@@ -116,6 +116,15 @@ public class Pagamento extends TenantScopedEntity {
         this.observacao = observacao;
     }
 
+    /** Devolve um pagamento rejeitado para a conferencia (rejeitado por engano, ou o pagador foi cadastrado depois). */
+    public void reabrir(String observacao) {
+        if (status != StatusPagamento.REJEITADO) {
+            throw BusinessException.conflict("Somente pagamentos rejeitados podem voltar para a conferencia");
+        }
+        this.status = StatusPagamento.EM_CONFERENCIA;
+        this.observacao = observacao;
+    }
+
     private void exigirEmConferencia() {
         if (status != StatusPagamento.EM_CONFERENCIA) {
             throw BusinessException.conflict("Este pagamento nao esta aguardando conferencia");

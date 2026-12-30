@@ -415,6 +415,44 @@ class CobrancasIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void doisPagamentosIguaisNoMesmoArquivoEntramEReenvioNaoDuplica() throws Exception {
+        Conta a = new Conta();
+        a.cobrar("2021-03");
+        a.cobrar("2021-04");
+        String linha = CPF + ";150,00;10/04/2021";
+        String arquivo = json.writeValueAsString(Map.of("csv", linha + "\n" + linha));
+        chamar(post("/api/v1/pagamentos/conciliacao"), a.admin, arquivo)
+                .andExpect(jsonPath("$.baixados").value(2)).andExpect(jsonPath("$.duplicados").value(0));
+        chamar(post("/api/v1/pagamentos/conciliacao"), a.admin, arquivo)
+                .andExpect(jsonPath("$.baixados").value(0)).andExpect(jsonPath("$.duplicados").value(2));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mensalidade WHERE tenant_id = ? AND status = 'PAGA'",
+                Integer.class, a.tenant)).isEqualTo(2);
+    }
+
+    @Test
+    void rejeitadoVoltaParaAConferenciaEPodeSerConfirmado() throws Exception {
+        Conta a = new Conta();
+        String outro = Documento.cpfFicticio(78L);
+        long pagamento = a.emConferencia(outro + ";150,00;10/05/2021");
+        chamar(post("/api/v1/pagamentos/" + pagamento + "/rejeitar"), a.admin, "{\"motivo\":\"nao sei quem e\"}")
+                .andExpect(status().isOk());
+        // Reimportar nao traz de volta: a linha ja foi importada. O caminho e devolver para a conferencia.
+        chamar(post("/api/v1/pagamentos/conciliacao"), a.admin, json.writeValueAsString(Map.of("csv", outro + ";150,00;10/05/2021")))
+                .andExpect(jsonPath("$.duplicados").value(1));
+        long novo = a.novoCliente(outro);
+        String operador = a.pessoa(Papel.USER);
+        chamar(post("/api/v1/pagamentos/" + pagamento + "/reabrir"), operador, null).andExpect(status().isForbidden());
+        chamar(post("/api/v1/pagamentos/" + pagamento + "/reabrir"), a.admin, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("EM_CONFERENCIA"))
+                .andExpect(jsonPath("$.clienteId").value(novo));
+        chamar(post("/api/v1/pagamentos/" + pagamento + "/reabrir"), a.admin, null).andExpect(status().isConflict());
+        a.cobrar("2021-05");
+        long m = corpo(chamar(get("/api/v1/mensalidades/cliente/" + novo), a.admin, null)).get(0).path("id").asLong();
+        chamar(post("/api/v1/pagamentos/" + pagamento + "/confirmar"), a.admin, "{\"mensalidadeId\":" + m + "}")
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void doisAdministradoresNaoConseguemSeRebaixarAoMesmoTempo() throws Exception {
         Conta a = new Conta();
         String outro = a.pessoa(Papel.ADMIN);
