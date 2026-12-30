@@ -28,6 +28,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -72,6 +74,49 @@ class PagamentoServiceTest {
         verifyNoInteractions(notificacoes);
     }
 
+    private void jaGravados(long total, long rejeitados) {
+        when(pagamentos.countByDocumentoInformadoAndValorAndPagoEm(eq("12345678909"), any(), any())).thenReturn(total);
+        when(pagamentos.countByDocumentoInformadoAndValorAndPagoEmAndStatus(eq("12345678909"), any(), any(),
+                eq(StatusPagamento.REJEITADO))).thenReturn(rejeitados);
+    }
+
+    @Test
+    void segundoPagamentoIgualNoMesmoDiaEntraEVaiParaConferencia() {
+        var r = service.conciliar("12345678909;150,00;10/12/2026\n12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.baixados()).isEqualTo(1);
+        assertThat(r.emConferencia()).isEqualTo(1);
+        assertThat(r.duplicados()).isZero();
+        ArgumentCaptor<Pagamento> p = ArgumentCaptor.forClass(Pagamento.class);
+        verify(pagamentos, times(2)).save(p.capture());
+        assertThat(p.getAllValues().get(1).getStatus()).isEqualTo(StatusPagamento.EM_CONFERENCIA);
+        assertThat(p.getAllValues().get(1).getObservacao()).contains("outro pagamento igual");
+    }
+
+    @Test
+    void reenviarArquivoComDoisIguaisNaoDuplica() {
+        jaGravados(2, 0);
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026\n12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.duplicados()).isEqualTo(2);
+        verify(pagamentos, never()).save(any());
+    }
+
+    @Test
+    void linhaRejeitadaVoltaParaConferenciaSemBaixaAutomatica() {
+        jaGravados(1, 1);
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.emConferencia()).isEqualTo(1);
+        assertThat(r.baixados()).isZero();
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+        ArgumentCaptor<Pagamento> p = ArgumentCaptor.forClass(Pagamento.class);
+        verify(pagamentos).save(p.capture());
+        assertThat(p.getValue().getObservacao()).contains("Rejeitado antes");
+    }
+
     @Test
     void valorDiferenteVaiParaConferenciaSemBaixar() {
         var r = service.conciliar("12345678909;149,00;10/12/2026", user);
@@ -112,7 +157,7 @@ class PagamentoServiceTest {
 
     @Test
     void linhaRepetidaNaoGeraNovoPagamento() {
-        when(pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(eq("12345678909"), any(), any())).thenReturn(true);
+        jaGravados(1, 0);
 
         var r = service.conciliar("12345678909;150,00;10/12/2026", user);
 
