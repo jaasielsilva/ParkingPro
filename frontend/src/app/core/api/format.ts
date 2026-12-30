@@ -19,6 +19,19 @@ export function mensagemDeErro(
   return padrao;
 }
 
+/** Pedido de arquivo (responseType blob): o ApiError chega dentro de um Blob e precisa ser lido antes. */
+export async function mensagemDeErroDeArquivo(e: unknown): Promise<string> {
+  if (e instanceof HttpErrorResponse && e.error instanceof Blob) {
+    try {
+      const corpo = JSON.parse(await e.error.text()) as { message?: string };
+      if (corpo.message) return corpo.message;
+    } catch {
+      // Nao era JSON: cai na mensagem padrao.
+    }
+  }
+  return mensagemDeErro(e);
+}
+
 /** 12345678909 -> 123.456.789-09 ; 14 posicoes -> CNPJ (com ou sem letras). O resto, inclusive ja mascarado, volta como veio. */
 export function formatarDocumento(doc: string | null | undefined): string {
   if (doc?.includes('*')) return doc;

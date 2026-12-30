@@ -123,6 +123,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/configuracoes/equipe/equipe').then((m) => m.Equipe),
       },
       {
+        path: 'configuracoes/auditoria',
+        title: 'Auditoria',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/auditoria/auditoria').then((m) => m.Auditoria),
+      },
+      {
         path: 'configuracoes/whatsapp',
         title: 'WhatsApp',
         canActivate: admin,

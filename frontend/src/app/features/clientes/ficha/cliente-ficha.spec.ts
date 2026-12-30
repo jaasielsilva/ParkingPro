@@ -21,14 +21,14 @@ const FICHA = {
 };
 
 describe('ClienteFicha', () => {
-  function montar(papel: Papel, confirma = true) {
+  function montar(papel: Papel, confirma = true, ficha: object = FICHA, motivo: string | null = null) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         comPapel(papel),
-        { provide: FeedbackService, useValue: { confirmar: vi.fn().mockResolvedValue(confirma), sucesso: vi.fn() } },
+        { provide: FeedbackService, useValue: { confirmar: vi.fn().mockResolvedValue(confirma), perguntar: vi.fn().mockResolvedValue(motivo), sucesso: vi.fn() } },
       ],
     });
     const http = TestBed.inject(HttpTestingController);
@@ -36,7 +36,7 @@ describe('ClienteFicha', () => {
     fixture.componentRef.setInput('id', '9');
     fixture.detectChanges();
     http.expectOne('/api/v1/empresas').flush([{ id: 1, nome: 'Centro' }]);
-    http.expectOne('/api/v1/clientes/9').flush(FICHA);
+    http.expectOne('/api/v1/clientes/9').flush(ficha);
     http.expectOne('/api/v1/mensalidades/cliente/9').flush([]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -65,5 +65,31 @@ describe('ClienteFicha', () => {
     botao('Eliminar contatos')!.click();
     await fixture.whenStable();
     http.expectNone('/api/v1/clientes/9/eliminar-contatos');
+  });
+
+  it('excluir: so o administrador, com motivo no corpo; cancelar nao chama a API', async () => {
+    expect(montar('FINANCEIRO').botao('Excluir cliente')).toBeUndefined();
+    TestBed.resetTestingModule();
+    const cancelou = montar('ADMIN');
+    cancelou.botao('Excluir cliente')!.click();
+    await cancelou.fixture.whenStable();
+    cancelou.http.expectNone((r) => r.method === 'DELETE');
+    TestBed.resetTestingModule();
+    const { http, fixture, botao } = montar('ADMIN', true, FICHA, ' duplicado ');
+    botao('Excluir cliente')!.click();
+    await fixture.whenStable();
+    const req = http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/clientes/9');
+    expect(req.request.body).toEqual({ motivo: 'duplicado' });
+  });
+
+  it('cliente excluido: mostra o motivo, esconde o formulario e permite restaurar', () => {
+    const { http, fixture, el, botao } = montar('ADMIN', true, { ...FICHA, excluidoEm: '2026-12-01T12:00:00Z', exclusaoMotivo: 'duplicado' });
+    expect(el.textContent).toContain('duplicado');
+    expect(el.querySelector('form')).toBeNull();
+    expect(botao('Excluir cliente')).toBeUndefined();
+    botao('Restaurar')!.click();
+    http.expectOne('/api/v1/clientes/9/restaurar').flush(FICHA);
+    fixture.detectChanges();
+    expect(el.querySelector('form')).toBeTruthy();
   });
 });

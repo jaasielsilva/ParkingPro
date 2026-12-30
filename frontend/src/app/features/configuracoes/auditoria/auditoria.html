@@ -1,0 +1,89 @@
+<app-page-header title="Auditoria" subtitle="Quem fez o quê e quando. Os registros não podem ser alterados nem apagados pelo sistema.">
+  <button type="button" class="pp-btn pp-btn--ghost" [disabled]="exportando()" (click)="exportar()">
+    <mat-icon>download</mat-icon>{{ exportando() ? 'Gerando…' : 'Exportar CSV' }}
+  </button>
+</app-page-header>
+<a class="pp-link pp-voltar" routerLink="/configuracoes">‹ Voltar às configurações</a>
+
+<app-feedback [mensagem]="erro()" />
+
+<div class="pp-toolbar">
+  <label>
+    De
+    <input class="pp-input" type="date" [value]="filtro().de" [max]="hoje" (change)="filtrar({ de: $any($event.target).value })" />
+  </label>
+  <label>
+    Até
+    <input class="pp-input" type="date" [value]="filtro().ate" [max]="hoje" (change)="filtrar({ ate: $any($event.target).value })" />
+  </label>
+  <select class="pp-input" aria-label="Módulo" (change)="filtrar({ modulo: $any($event.target).value })">
+    <option value="">Todos os módulos</option>
+    @for (m of modulos; track m.id) {
+      <option [value]="m.id">{{ m.rotulo }}</option>
+    }
+  </select>
+  <select class="pp-input" aria-label="Pessoa" (change)="filtrar({ pessoa: +$any($event.target).value || undefined })">
+    <option value="">Todas as pessoas</option>
+    @for (p of pessoas(); track p.id) {
+      <option [value]="p.id">{{ p.nome }}</option>
+    }
+  </select>
+  <select class="pp-input" aria-label="Resultado" (change)="filtrar({ resultado: $any($event.target).value })">
+    <option value="">Todos os resultados</option>
+    <option value="SUCESSO">Concluído</option>
+    <option value="FALHA">Falha ou negado</option>
+  </select>
+</div>
+
+<div class="pp-card pp-lista" [attr.aria-busy]="carregando()">
+  <div class="pp-table-wrap pp-table-wrap--cards">
+    <table class="pp-table">
+      <thead>
+        <tr>
+          <th>Quando</th>
+          <th>Pessoa</th>
+          <th>O que aconteceu</th>
+          <th>Módulo</th>
+          <th>Resultado</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of lista(); track e.id) {
+          <tr>
+            <td data-label="Quando">{{ e.ocorridoEm | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+            <td data-label="Pessoa">{{ e.usuarioNome || e.emailInformado || '—' }}</td>
+            <td data-label="O que aconteceu">
+              <div>
+                {{ e.rotulo }}
+                @if (e.detalhe) {
+                  <br /><span class="hint">{{ e.detalhe }}</span>
+                }
+              </div>
+            </td>
+            <td data-label="Módulo">{{ e.moduloRotulo }}</td>
+            <td data-label="Resultado">
+              @if (e.resultado === 'SUCESSO') {
+                <span class="pp-badge pp-badge--ok">Concluído</span>
+              } @else {
+                <span class="pp-badge pp-badge--bad">{{ e.tipo === 'ACESSO_NEGADO' ? 'Negado' : 'Falha' }}</span>
+              }
+            </td>
+            <td data-label="IP">{{ e.ip || '—' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="pp-empty">{{ carregando() ? 'Carregando…' : 'Nenhum registro com estes filtros.' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pagina()"
+    [pageSize]="tamanho()"
+    (page)="mudarPagina($event)"
+    aria-label="Paginação da auditoria"
+  />
+</div>
