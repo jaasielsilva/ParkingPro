@@ -34,7 +34,8 @@ server:
   # Em producao, restrinja ao range real do seu load balancer/nginx.
   tomcat:
     remoteip:
-      internal-proxies: ${TOMCAT_INTERNAL_PROXIES:10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|127\\.\\d+\\.\\d+\\.\\d+}
+      # Sem aspas, o YAML nao trata a barra como escape: use uma barra so (ProxyConfiavelTest).
+      internal-proxies: ${TOMCAT_INTERNAL_PROXIES:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+}
   error:
     include-message: never
     include-stacktrace: never
