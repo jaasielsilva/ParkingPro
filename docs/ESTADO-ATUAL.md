@@ -20,7 +20,7 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 
 | Indicador | Situação |
 |---|---|
-| Testes do backend | 223 testes (110 unitários e 113 de integração), todos passando |
+| Testes do backend | 233 testes (120 unitários e 113 de integração), todos passando |
 | Testes do frontend | 105 testes, todos passando |
 | Scripts SQL | `000` a `020`. `016` e `017` alteram dados existentes: leia o §7 antes de aplicar |
 | Varredura de vulnerabilidades | Trivy e `npm audit` na esteira; 1 exceção aceita até 2027-03-31 (§11) |
@@ -281,7 +281,7 @@ Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 
 ## 10. Qualidade e verificações realizadas
 
 ### 10.1 Testes automatizados
-Resultado da última execução: backend 223 testes (110 unitários e 113 de integração), todos passando; frontend 105 testes, todos passando.
+Resultado da última execução: backend 233 testes (120 unitários e 113 de integração), todos passando; frontend 105 testes, todos passando.
 
 | Suíte | Cobre |
 |---|---|
@@ -335,8 +335,8 @@ O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a decifrar JWE
 - **Cadastro público** permite enumeração por "e-mail já cadastrado" (mitigada por limite por IP); o cadastro pode ser desligado, e a equipe entra por convite.
 - Sem CAPTCHA/anti-bot, sem aviso por e-mail de login suspeito, sem política de expiração/histórico de senhas, sem exigência de MFA para `ADMIN` (a tela Equipe mostra quem não ativou), sem verificação de senhas vazadas.
 - Cada request autenticado faz **1 consulta** de sessão (índice por PK) — escala bem, mas é um custo.
-- Até 2026-12-30 a lista de proxies confiáveis (`internal-proxies`) estava com a expressão errada e nunca era reconhecida: a auditoria gravava o IP do nginx e o limite por IP valia para todos os usuários juntos. Corrigido com faixas CIDR; os registros antigos continuam com o IP do nginx.
 - O IP registrado depende do proxy: **no Docker Desktop local aparece o gateway** (`172.x.0.1`), não o IP real. Em produção, o proxy/balanceador precisa repassar `X-Forwarded-For` corretamente.
+- **Registros até 2026-12-30** têm o IP do nginx: a lista de proxies confiáveis (`internal-proxies`) estava com a expressão errada, e o limite de tentativas por IP valia para todos juntos. Corrigido, com `ProxyConfiavelTest` e `IpAtrasDoProxyIntegrationTest`.
 - O redirecionamento HTTP→HTTPS do override assume a porta 443 (produção); localmente acesse `https://localhost:8443` direto.
 
 **Produto/funcional**

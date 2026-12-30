@@ -32,12 +32,13 @@ server:
     header:
       forwarded:
         strategy: ${FORWARD_HEADERS_STRATEGY:none}
-  # Faixas (CIDR, separadas por virgula) que podem ser proxies confiaveis para X-Forwarded-For (SEC-004).
+  # Proxies confiaveis: uma expressao regular, ou faixas CIDR separadas por virgula, para X-Forwarded-For (SEC-004).
   # O default cobre redes privadas RFC-1918 e loopback (Docker, Kubernetes, nginx local).
   # Em producao, restrinja ao range real do seu load balancer/nginx.
   tomcat:
     remoteip:
-      internal-proxies: "${TOMCAT_INTERNAL_PROXIES:10.0.0.0/8, 192.168.0.0/16, 172.16.0.0/12, 127.0.0.0/8}"
+      # Sem aspas, o YAML nao trata a barra como escape: use uma barra so (ProxyConfiavelTest).
+      internal-proxies: ${TOMCAT_INTERNAL_PROXIES:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+}
   error:
     include-message: never
     include-stacktrace: never
