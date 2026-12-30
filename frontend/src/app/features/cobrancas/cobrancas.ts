@@ -23,6 +23,7 @@ const TODOS = 'todos';
   selector: 'app-cobrancas',
   imports: [Abas, Feedback, CurrencyPipe, DatePipe, MatIconModule, MatPaginatorModule, PageHeader, RouterLink],
   templateUrl: './cobrancas.html',
+  host: { class: 'pp-tela-lista' },
 })
 export class Cobrancas implements OnInit {
   private readonly api = inject(ParkingApi);

@@ -637,6 +637,53 @@ a.pp-btn.pp-btn--ghost {
   background: transparent;
 }
 
+// ---- Tela de lista: a paginacao fica sempre no pe da area visivel ----
+// Uso: `host: { class: 'pp-tela-lista' }` no componente e, no template,
+//   <div class="pp-card pp-lista"> <div class="pp-table-wrap ...">tabela</div> <mat-paginator /> </div>
+// Poucos registros: o quadro estica ate o fim. Muitos: a pagina rola (uma barra so) e a paginacao gruda no pe.
+// O paginador fica FORA do .pp-table-wrap: a rolagem horizontal dele prenderia o "sticky".
+.pp-tela-lista {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+
+  > * {
+    flex: 0 0 auto;
+  }
+
+  > .pp-lista {
+    flex: 1 0 auto;
+  }
+}
+
+.pp-lista {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  border-bottom: 0;
+  border-radius: var(--pp-radius) var(--pp-radius) 0 0;
+
+  > * {
+    flex: 0 0 auto;
+  }
+
+  > .mat-mdc-paginator {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: auto -16px 0;
+    background: var(--mat-sys-surface);
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+// Sem folga embaixo: ela deixaria linhas aparecendo por baixo da paginacao grudada.
+// O scroll-padding evita que o foco do teclado fique escondido atras dela.
+main.shell__content:has(> .pp-tela-lista) {
+  padding-bottom: 0;
+  scroll-padding-bottom: 5rem;
+}
+
 // ---- Telas estreitas: cada linha da tabela vira um cartao ----
 // Consulta pela largura do proprio quadro (e nao da janela), porque o menu lateral muda o espaco disponivel.
 .pp-table-wrap--cards,
@@ -743,6 +790,23 @@ main {
   .pp-chip,
   .pp-input {
     min-height: 44px;
+  }
+
+  // Paginacao em uma linha: sem o rotulo "Itens por pagina" (o leitor de tela continua lendo).
+  .pp-lista > .mat-mdc-paginator {
+    .mat-mdc-paginator-page-size-label {
+      display: none;
+    }
+
+    .mat-mdc-paginator-container {
+      flex-wrap: nowrap;
+      justify-content: space-between;
+    }
+
+    .mat-mdc-paginator-range-label {
+      margin: 0 8px;
+      white-space: nowrap;
+    }
   }
 
   .page-header {

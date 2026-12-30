@@ -94,45 +94,47 @@
   />
 </div>
 
-<div class="pp-card pp-table-wrap pp-table-wrap--cards" [attr.aria-busy]="carregando()">
-  <table class="pp-table">
-    <thead>
-      <tr>
-        <th>Cliente</th>
-        <th>Estacionamento</th>
-        @if (todosOsMeses()) {
-          <th>Mês</th>
-        }
-        <th>Vencimento</th>
-        <th class="num">Valor</th>
-        <th>Situação</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (m of lista(); track m.id) {
+<div class="pp-card pp-lista" [attr.aria-busy]="carregando()">
+  <div class="pp-table-wrap pp-table-wrap--cards">
+    <table class="pp-table">
+      <thead>
         <tr>
-          <td data-label="Cliente">
-            <a class="pp-link" [routerLink]="['/cobrancas', m.id]">{{ m.clienteNome }}</a>
-          </td>
-          <td data-label="Estacionamento">{{ nomeEmpresa(m.empresaId) }}</td>
+          <th>Cliente</th>
+          <th>Estacionamento</th>
           @if (todosOsMeses()) {
-            <td data-label="Mês">{{ nomeDaCompetencia(m.competencia) }}</td>
+            <th>Mês</th>
           }
-          <td data-label="Vencimento">{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
-          <td data-label="Valor" class="num">{{ m.valor | currency: 'BRL' }}</td>
-          <td data-label="Situação">
-            <span [class]="situacao(m).classe">{{ situacao(m).rotulo }}</span>
-          </td>
+          <th>Vencimento</th>
+          <th class="num">Valor</th>
+          <th>Situação</th>
         </tr>
-      } @empty {
-        <tr>
-          <td colspan="6" class="pp-empty">
-            {{ carregando() ? 'Carregando…' : 'Nenhuma cobrança encontrada.' }}
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (m of lista(); track m.id) {
+          <tr>
+            <td data-label="Cliente">
+              <a class="pp-link" [routerLink]="['/cobrancas', m.id]">{{ m.clienteNome }}</a>
+            </td>
+            <td data-label="Estacionamento">{{ nomeEmpresa(m.empresaId) }}</td>
+            @if (todosOsMeses()) {
+              <td data-label="Mês">{{ nomeDaCompetencia(m.competencia) }}</td>
+            }
+            <td data-label="Vencimento">{{ m.vencimento | date: 'dd/MM/yyyy' }}</td>
+            <td data-label="Valor" class="num">{{ m.valor | currency: 'BRL' }}</td>
+            <td data-label="Situação">
+              <span [class]="situacao(m).classe">{{ situacao(m).rotulo }}</span>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="pp-empty">
+              {{ carregando() ? 'Carregando…' : 'Nenhuma cobrança encontrada.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
   <mat-paginator
     [length]="total()"
     [pageIndex]="pagina()"

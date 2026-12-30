@@ -14,8 +14,16 @@ describe('rotas', () => {
     }
   });
 
+  it('/configuracoes abre a central para todos e o endereco antigo de seguranca leva a tela certa', () => {
+    const central = filhas.find((r) => r.path === 'configuracoes');
+    expect(central?.title).toBe('Configurações');
+    expect(central?.canActivate).toBeUndefined();
+    expect(filhas.find((r) => r.path === 'configuracoes/seguranca')?.canActivate).toBeUndefined();
+    expect(filhas.find((r) => r.path === 'seguranca')?.redirectTo).toBe('configuracoes/seguranca');
+  });
+
   it('telas de dinheiro e de administracao tem guarda de papel', () => {
-    for (const p of ['cobrancas', 'cobrancas/pagamentos', 'cobrancas/:id', 'clientes/:id', 'relatorios', 'configuracoes/equipe']) {
+    for (const p of ['cobrancas', 'cobrancas/pagamentos', 'cobrancas/:id', 'clientes/:id', 'relatorios', 'configuracoes/equipe', 'configuracoes/whatsapp']) {
       expect(filhas.find((r) => r.path === p)?.canActivate?.length, p).toBe(1);
     }
   });

@@ -1,0 +1,28 @@
+<app-page-header
+  title="Configurações"
+  [subtitle]="auth.isAdmin() ? 'Sua conta, sua equipe e os canais de atendimento' : 'Sua conta'"
+/>
+
+@for (g of grupos(); track g.id) {
+  <section class="grupo" [attr.aria-labelledby]="'grupo-' + g.id">
+    <h2 class="grupo__titulo" [id]="'grupo-' + g.id">{{ g.titulo }}</h2>
+    <ul class="cartoes">
+      @for (c of g.cartoes; track c.rota) {
+        <li>
+          <a class="pp-card cartao" [routerLink]="c.rota">
+            <mat-icon class="cartao__icone" aria-hidden="true">{{ c.icone }}</mat-icon>
+            <span class="cartao__texto">
+              <strong class="cartao__titulo">{{ c.titulo }}</strong>
+              <span class="hint">{{ c.frase }}</span>
+              @if (c.mostraMfa && auth.user(); as u) {
+                <span class="pp-badge" [class.pp-badge--ok]="u.mfaAtivo" [class.pp-badge--warn]="!u.mfaAtivo">
+                  Duas etapas: {{ u.mfaAtivo ? 'ligada' : 'desligada' }}
+                </span>
+              }
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+}

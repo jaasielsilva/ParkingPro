@@ -16,6 +16,7 @@ import { Feedback } from '../../shared/feedback/feedback';
   selector: 'app-estacionamentos',
   imports: [Feedback, ReactiveFormsModule, RouterLink, MatIconModule, MatPaginatorModule, PageHeader],
   templateUrl: './estacionamentos.html',
+  host: { class: 'pp-tela-lista' },
 })
 export class Estacionamentos implements OnInit {
   private readonly api = inject(ParkingApi);
