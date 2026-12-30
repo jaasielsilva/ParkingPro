@@ -31,7 +31,7 @@
     </button>
     <mat-menu #conta="matMenu" yPosition="above">
       <p class="conta__papel">{{ papelRotulo() }}</p>
-      <a mat-menu-item routerLink="/configuracoes" (click)="navigated.emit()">
+      <a mat-menu-item routerLink="/configuracoes/seguranca" (click)="navigated.emit()">
         <mat-icon>key</mat-icon><span>Senha e segurança</span>
       </a>
       @if (auth.isAdmin()) {

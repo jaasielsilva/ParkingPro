@@ -20,6 +20,7 @@ const MAX_BYTES = 900_000;
   selector: 'app-pagamentos',
   imports: [Abas, EscolherCliente, Feedback, CurrencyPipe, DatePipe, MatIconModule, MatPaginatorModule, PageHeader],
   templateUrl: './pagamentos.html',
+  host: { class: 'pp-tela-lista' },
   styleUrl: './pagamentos.scss',
 })
 export class Pagamentos implements OnInit {

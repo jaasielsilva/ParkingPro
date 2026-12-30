@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { PAPEL_ROTULO, Papel } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -8,14 +9,13 @@ import { mensagemDeErro } from '../../../core/api/format';
 import { ParkingApi } from '../../../core/api/parking.api';
 import { Pessoa } from '../../../core/api/parking.models';
 import { FeedbackService } from '../../../core/feedback/feedback.service';
-import { Abas } from '../../../shared/abas/abas';
 import { Feedback } from '../../../shared/feedback/feedback';
 import { PageHeader } from '../../../shared/page-header/page-header';
 
 /** Pessoas da conta e o que cada uma pode fazer. Mudar o papel ou desativar encerra as sessoes da pessoa. */
 @Component({
   selector: 'app-equipe',
-  imports: [Abas, Feedback, MatIconModule, PageHeader, ReactiveFormsModule],
+  imports: [Feedback, MatIconModule, PageHeader, ReactiveFormsModule, RouterLink],
   templateUrl: './equipe.html',
 })
 export class Equipe implements OnInit {
