@@ -17,7 +17,7 @@ grep -qx 'deploy/vps/install.sh' <<<"$lista" || { echo "pacote invalido"; exit 1
 mkdir -p "$APP"
 cd "$APP"
 # Antes de trocar os arquivos (e rodar scripts de banco novos), backup. Na primeira instalacao ainda nao ha banco.
-if [ -f .env ] && docker inspect parkingpro-db-1 >/dev/null 2>&1; then bash deploy/vps/backup.sh; fi
+if [ -f .env ] && docker inspect parkingpro-db-1 >/dev/null 2>&1; then BACKUP_SO_LOCAL=1 bash deploy/vps/backup.sh; fi
 # Remove o codigo antigo para arquivo apagado no repositorio nao sobrar no build. O .env fica.
 rm -rf backend frontend database deploy
 tar -xf "$pacote" -C "$APP"
