@@ -1,0 +1,72 @@
+<app-page-header title="Perfis e acessos" subtitle="O que cada perfil pode ver e fazer">
+  <a class="pp-btn pp-btn--ghost" routerLink="/configuracoes/equipe"><mat-icon>group</mat-icon>Equipe</a>
+</app-page-header>
+<a class="pp-link pp-voltar" routerLink="/configuracoes">‹ Voltar às configurações</a>
+
+<app-feedback [mensagem]="erro()" />
+
+@if (matriz(); as m) {
+  <section class="perfis" aria-label="Perfis">
+    @for (p of m.perfis; track p.papel) {
+      <div class="pp-card">
+        <h2 class="pp-card__title">{{ p.rotulo }}</h2>
+        <p class="pp-m0">{{ p.resumo }}</p>
+        <h3>Faz</h3>
+        <ul>
+          @for (f of p.faz; track f) {
+            <li>{{ f }}</li>
+          }
+        </ul>
+        <h3>Não faz</h3>
+        <ul>
+          @for (f of p.naoFaz; track f) {
+            <li>{{ f }}</li>
+          }
+        </ul>
+      </div>
+    }
+  </section>
+
+  @for (g of modulos(); track g.nome) {
+    <section class="pp-card pp-mb">
+      <h2 class="pp-card__title">{{ g.nome }}</h2>
+      <div class="pp-table-wrap pp-table-wrap--cards">
+        <table class="pp-table matriz">
+          <thead>
+            <tr>
+              <th scope="col">Ação</th>
+              <th scope="col">Administrador</th>
+              <th scope="col">Financeiro</th>
+              <th scope="col">Operador</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of g.linhas; track l.acao) {
+              <tr>
+                <td class="acao">{{ l.acao }}</td>
+                @for (c of colunas(l); track c.papel) {
+                  <td [attr.data-label]="c.papel">
+                    <div>
+                      <span class="nivel" [class.nivel--sim]="c.acesso.permitido">
+                        <mat-icon aria-hidden="true">{{ c.acesso.permitido ? 'check_circle' : 'block' }}</mat-icon
+                        >{{ c.acesso.permitido ? 'Pode' : 'Não pode' }}
+                      </span>
+                      @if (c.acesso.restricao) {
+                        <span class="hint">{{ c.acesso.restricao }}</span>
+                      }
+                    </div>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+  <p class="hint">
+    Os três perfis são fixos. Além disso, cada pessoa só alcança os dados da própria conta.
+  </p>
+} @else if (!erro()) {
+  <p class="pp-empty">Carregando…</p>
+}

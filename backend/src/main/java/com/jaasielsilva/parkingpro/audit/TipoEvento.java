@@ -39,6 +39,11 @@ public enum TipoEvento {
     CLIENTE_CONTATOS_ELIMINADOS,
     MENSALIDADES_GERADAS,
     MENSALIDADE_CANCELADA,
+    /** Revisao periodica de acesso (ADR 0010): so ids e a decisao; a justificativa fica na propria revisao. */
+    REVISAO_ACESSO_ABERTA,
+    REVISAO_ACESSO_DECISAO,
+    REVISAO_ACESSO_CONCLUIDA,
+    REVISAO_ACESSO_EXPORTADA,
     DADOS_EXPORTADOS,
     EQUIPE_CONVITE,
     EQUIPE_ALTERADA
