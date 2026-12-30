@@ -39,7 +39,7 @@ public class OutboxDispatcher {
         List<Mensagem> lote = jdbc.query("UPDATE TOP (20) dbo.email_outbox WITH (UPDLOCK, READPAST, ROWLOCK) "
                         + "SET tentativas = tentativas + 1, proxima_tentativa_em = DATEADD(MINUTE, 5, SYSUTCDATETIME()) "
                         + "OUTPUT inserted.id, inserted.destinatario, inserted.assunto, inserted.corpo, inserted.tentativas "
-                        + "WHERE status = 'PENDENTE' AND proxima_tentativa_em <= SYSUTCDATETIME()",
+                        + "WHERE status = 'PENDENTE' AND proxima_tentativa_em <= DATEADD(SECOND, 1, SYSUTCDATETIME())", // folga: DATETIME2(3) arredonda para cima
                 (rs, i) -> new Mensagem(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5)));
         lote.forEach(this::enviar);
     }

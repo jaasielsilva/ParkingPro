@@ -50,6 +50,8 @@ public class CobrancaWorker {
     private static final int MAXIMO_POR_RODADA = 200;
     private static final int CONFERENCIAS_POR_RODADA = 50;
     private static final int TENTATIVAS_AVISO = 10;
+    /** O DATETIME2(3) arredonda para cima: sem folga, o item recem-gravado fica no futuro e perde a rodada que o proprio aviso acordou. */
+    private static final String AGORA = "DATEADD(SECOND, 1, SYSUTCDATETIME())";
     static final List<Duration> ESPERAS = List.of(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
             Duration.ofHours(2), Duration.ofHours(6));
 
@@ -123,7 +125,7 @@ public class CobrancaWorker {
     private boolean tratarAvisos() {
         for (int i = 0; i < MAXIMO_POR_RODADA; i++) {
             List<Aviso> um = jdbc.query("WITH prox AS (SELECT TOP (1) e.* FROM dbo.cobranca_evento e WITH (UPDLOCK, READPAST, ROWLOCK) "
-                            + "WHERE e.situacao = 'PENDENTE' AND e.proxima_tentativa_em <= SYSUTCDATETIME() AND EXISTS (SELECT 1 "
+                            + "WHERE e.situacao = 'PENDENTE' AND e.proxima_tentativa_em <= " + AGORA + " AND EXISTS (SELECT 1 "
                             + "FROM dbo.conta_recebimento k WHERE k.id = e.conta_id AND k.situacao = 'CONECTADA') ORDER BY e.id) "
                             + "UPDATE prox SET tentativas = tentativas + 1, proxima_tentativa_em = DATEADD(MINUTE, 5, SYSUTCDATETIME()) "
                             + "OUTPUT inserted.id, inserted.tenant_id, inserted.tentativas, inserted.conta_id, inserted.tipo, "
@@ -182,7 +184,7 @@ public class CobrancaWorker {
     private boolean tratarFila() {
         for (int i = 0; i < MAXIMO_POR_RODADA; i++) {
             List<Item> um = jdbc.query("WITH prox AS (SELECT TOP (1) c.* FROM dbo.cobranca c WITH (UPDLOCK, READPAST, ROWLOCK) "
-                    + "WHERE c.status IN ('PENDENTE', 'ENCERRANDO') AND c.proxima_tentativa_em <= SYSUTCDATETIME() AND EXISTS (SELECT 1 "
+                    + "WHERE c.status IN ('PENDENTE', 'ENCERRANDO') AND c.proxima_tentativa_em <= " + AGORA + " AND EXISTS (SELECT 1 "
                     + "FROM dbo.conta_recebimento k WHERE k.id = c.conta_id AND k.situacao = 'CONECTADA') ORDER BY c.proxima_tentativa_em, c.id) "
                     + "UPDATE prox SET tentativas = tentativas + 1, proxima_tentativa_em = DATEADD(MINUTE, 5, SYSUTCDATETIME()) "
                     + "OUTPUT inserted.id, inserted.tenant_id, inserted.tentativas;", ITEM);
