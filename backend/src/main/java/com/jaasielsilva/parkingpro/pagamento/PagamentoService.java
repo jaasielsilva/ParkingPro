@@ -24,7 +24,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -81,7 +83,19 @@ public class PagamentoService {
         return p;
     }
 
-    /** Importa a planilha: reconhece cada linha pelo documento + valor e da baixa; o resto vai para conferencia. */
+    /** Pagamentos ja gravados com o mesmo documento, valor e dia de uma linha da planilha. */
+    private record Iguais(long total, long rejeitados) {
+        long validos() {
+            return total - rejeitados;
+        }
+    }
+
+    /**
+     * Importa a planilha: reconhece cada linha pelo documento + valor e da baixa; o resto vai para conferencia.
+     * Repeticao e por contagem: a N-esima linha igual so e ignorada se ja houver N pagamentos iguais nao rejeitados. Assim
+     * reenviar o arquivo nao duplica, e dois Pix iguais no mesmo dia entram os dois. O segundo igual e a linha que volta
+     * depois de rejeitada nunca dao baixa sozinhos: podem ser engano da planilha.
+     */
     @Transactional
     public Conciliacao conciliar(String csv, AuthPrincipal user) {
         PlanilhaParser.Resultado lida = PlanilhaParser.ler(csv);
@@ -89,21 +103,30 @@ public class PagamentoService {
         int conferencia = 0;
         int duplicados = 0;
         BigDecimal total = BigDecimal.ZERO;
+        Map<String, Iguais> gravados = new HashMap<>();
+        Map<String, Integer> vistas = new HashMap<>();
         for (PlanilhaParser.Linha l : lida.linhas()) {
             Instant pagoEm = Fuso.inicioDoDia(l.data());
-            // Resumo (hash) da linha: a chave nao pode espalhar o documento por mais uma coluna.
-            String chave = "planilha:" + Hashing.sha256Hex(l.documento() + ":" + l.valor().toPlainString() + ":" + l.data());
-            if (pagamentos.existsByChaveExterna(chave)
-                    || pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(l.documento(), l.valor(), pagoEm)) {
+            String linha = l.documento() + ":" + l.valor().toPlainString() + ":" + l.data();
+            Iguais iguais = gravados.computeIfAbsent(linha, k -> new Iguais(
+                    pagamentos.countByDocumentoInformadoAndValorAndPagoEm(l.documento(), l.valor(), pagoEm),
+                    pagamentos.countByDocumentoInformadoAndValorAndPagoEmAndStatus(l.documento(), l.valor(), pagoEm,
+                            StatusPagamento.REJEITADO)));
+            int vista = vistas.merge(linha, 1, Integer::sum);
+            if (vista <= iguais.validos()) {
                 duplicados++;
                 continue;
             }
-            Optional<Cliente> cliente = clientes.findByDocumento(l.documento());
+            // Resumo (hash) da linha: a chave nao pode espalhar o documento por mais uma coluna. O numero de ordem
+            // distingue pagamentos iguais; duas importacoes simultaneas geram a mesma chave e o banco recusa a segunda.
+            long ordem = iguais.rejeitados() + vista;
+            String chave = "planilha:" + Hashing.sha256Hex(ordem == 1 ? linha : linha + ":" + ordem);
+            Optional<Cliente> cliente = clientes.findByDocumentoAndExcluidoEmIsNull(l.documento());
             Optional<Mensalidade> alvo = cliente.filter(Cliente::isAtivo).flatMap(c -> mensalidades
                     .findByClienteIdAndStatusOrderByCompetenciaAsc(c.getId(), StatusMensalidade.ABERTA).stream()
                     .filter(m -> m.getValor().compareTo(l.valor()) == 0).findFirst());
-            boolean repetido = cliente.map(c -> jaBaixadoAMao(c, l.valor(), l.data())).orElse(false);
-            if (alvo.isPresent() && !repetido) {
+            String duvida = duvida(cliente, l, iguais, vista);
+            if (alvo.isPresent() && duvida == null) {
                 Mensalidade m = alvo.get();
                 m.baixar(pagoEm);
                 Pagamento p = new Pagamento(l.valor(), pagoEm, OrigemPagamento.PLANILHA, StatusPagamento.CONFIRMADO,
@@ -115,8 +138,7 @@ public class PagamentoService {
                 total = total.add(l.valor());
             } else {
                 Pagamento p = new Pagamento(l.valor(), pagoEm, OrigemPagamento.PLANILHA, StatusPagamento.EM_CONFERENCIA,
-                        l.documento(), repetido ? "Possivel repeticao: ja ha baixa manual deste valor em data proxima"
-                        : motivo(cliente, l.valor()), user.userId()).comChave(chave);
+                        l.documento(), duvida != null ? duvida : motivo(cliente, l.valor()), user.userId()).comChave(chave);
                 cliente.ifPresent(c -> p.vincular(c.getEmpresaId(), c.getId(), null));
                 pagamentos.save(p);
                 conferencia++;
@@ -131,6 +153,18 @@ public class PagamentoService {
         }
         return new Conciliacao(lida.linhas().size(), baixados, conferencia, duplicados, total,
                 lida.erros().stream().map(e -> new ErroLinha(e.linha(), e.motivo())).toList());
+    }
+
+    /** Por que esta linha nao pode dar baixa sozinha, mesmo com cliente e valor conferindo; null se nao ha duvida. */
+    private String duvida(Optional<Cliente> cliente, PlanilhaParser.Linha l, Iguais iguais, int vista) {
+        if (vista > 1) {
+            return "Possivel repeticao: ha outro pagamento igual (documento, valor e dia)";
+        }
+        if (iguais.rejeitados() > 0) {
+            return "Rejeitado antes e importado de novo";
+        }
+        return cliente.filter(c -> jaBaixadoAMao(c, l.valor(), l.data()))
+                .map(c -> "Possivel repeticao: ja ha baixa manual deste valor em data proxima").orElse(null);
     }
 
     private boolean jaBaixadoAMao(Cliente c, BigDecimal valor, LocalDate data) {

@@ -23,6 +23,7 @@ const TODOS = 'todos';
   selector: 'app-cobrancas',
   imports: [Abas, Feedback, CurrencyPipe, DatePipe, MatIconModule, MatPaginatorModule, PageHeader, RouterLink],
   templateUrl: './cobrancas.html',
+  host: { class: 'pp-tela-lista' },
 })
 export class Cobrancas implements OnInit {
   private readonly api = inject(ParkingApi);
@@ -169,10 +170,6 @@ export class Cobrancas implements OnInit {
 
   protected nomeDaCompetencia(mes: string): string {
     return nomeDoMes(mes);
-  }
-
-  protected nomeEmpresa(id: number): string {
-    return this.empresas().find((e) => e.id === id)?.nome ?? '—';
   }
 
   private filtrar(): void {

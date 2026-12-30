@@ -35,50 +35,76 @@
   </form>
 }
 
-<div class="pp-card pp-table-wrap pp-table-wrap--cards">
-  <table class="pp-table">
-    <thead>
-      <tr>
-        <th>Unidade</th>
-        <th class="num">Vagas</th>
-        <th class="num">Ocupadas</th>
-        <th class="num">Mensalistas</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (e of visiveis(); track e.id) {
+@if (isAdmin()) {
+  <div class="pp-toolbar">
+    <select class="pp-input" aria-label="Cadastros" (change)="escolherSituacao($any($event.target).value)">
+      <option value="VIGENTES">Cadastros atuais</option>
+      <option value="EXCLUIDOS">Excluídos</option>
+    </select>
+  </div>
+}
+
+<div class="pp-card pp-lista" [attr.aria-busy]="carregando()">
+  <div class="pp-table-wrap pp-table-wrap--cards">
+    <table class="pp-table">
+      <thead>
         <tr>
-          <td data-label="Unidade">
-            <div>
-              <a class="pp-link" [routerLink]="['/estacionamentos', e.id]">{{ e.nome }}</a>
-              @if (!e.ativa) {
-                <span class="pp-badge pp-badge--muted">Inativo</span>
-              }
-              @if (e.cnpj) {
-                <br /><span class="hint">{{ formatar(e.cnpj) }}</span>
-              }
-            </div>
-          </td>
-          <td data-label="Vagas" class="num">{{ e.vagas }}</td>
-          <td data-label="Ocupadas" class="num">{{ e.ocupadas }} ({{ ocupacao(e) }}%)</td>
-          <td data-label="Mensalistas" class="num">{{ e.mensalistas }}</td>
-          <td class="num">
-            <a class="pp-btn pp-btn--ghost pp-btn--small" [routerLink]="['/estacionamentos', e.id]">Ver mapa</a>
-            @if (isAdmin()) {
-              <button class="pp-btn pp-btn--ghost pp-btn--small" type="button" (click)="abrir(e)">Editar</button>
-            }
-          </td>
+          <th>Unidade</th>
+          <th class="num">Vagas</th>
+          <th class="num">Ocupadas</th>
+          <th class="num">Mensalistas</th>
+          <th></th>
         </tr>
-      } @empty {
-        <tr>
-          <td colspan="5" class="pp-empty">
-            {{ carregando() ? 'Carregando…' : 'Nenhum estacionamento cadastrado.' }}
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (e of visiveis(); track e.id) {
+          <tr>
+            <td data-label="Unidade">
+              <div>
+                @if (e.excluidoEm) {
+                  {{ e.nome }}
+                  <span class="pp-badge pp-badge--muted">Excluído em {{ e.excluidoEm | date: 'dd/MM/yyyy' }}</span>
+                  <br /><span class="hint">{{ e.exclusaoMotivo }}</span>
+                } @else {
+                  <a class="pp-link" [routerLink]="['/estacionamentos', e.id]">{{ e.nome }}</a>
+                }
+                @if (!e.ativa) {
+                  <span class="pp-badge pp-badge--muted">Inativo</span>
+                }
+                @if (e.cnpj) {
+                  <br /><span class="hint">{{ formatar(e.cnpj) }}</span>
+                }
+              </div>
+            </td>
+            <td data-label="Vagas" class="num">{{ e.excluidoEm ? '—' : e.vagas }}</td>
+            <td data-label="Ocupadas" class="num">{{ e.excluidoEm ? '—' : e.ocupadas + ' (' + ocupacao(e) + '%)' }}</td>
+            <td data-label="Mensalistas" class="num">{{ e.excluidoEm ? '—' : e.mensalistas }}</td>
+            <td class="num">
+              @if (e.excluidoEm) {
+                <button class="pp-btn pp-btn--ghost pp-btn--small" type="button" [disabled]="salvando()" (click)="restaurar(e)">
+                  Restaurar
+                </button>
+              } @else {
+                <a class="pp-btn pp-btn--ghost pp-btn--small" [routerLink]="['/estacionamentos', e.id]">Ver mapa</a>
+                @if (isAdmin()) {
+                  <button class="pp-btn pp-btn--ghost pp-btn--small" type="button" (click)="abrir(e)">Editar</button>
+                  <button class="pp-btn pp-btn--perigo pp-btn--small" type="button" [disabled]="salvando()" (click)="excluir(e)">
+                    Excluir
+                  </button>
+                }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="pp-empty">
+              {{ carregando() ? 'Carregando…' : situacao() === 'EXCLUIDOS' ? 'Nenhum estacionamento excluído.' : 'Nenhum estacionamento cadastrado.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
   <mat-paginator
     [length]="total()"
     [pageIndex]="pagina()"

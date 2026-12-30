@@ -104,6 +104,27 @@
   }
 </div>
 
+@if (isAdmin()) {
+  <section class="pp-card pp-mt">
+    <h2 class="pp-card__title">
+      Vagas excluídas
+      <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" [attr.aria-expanded]="!!excluidas()" (click)="alternarExcluidas()">
+        {{ excluidas() ? 'Fechar' : 'Mostrar' }}
+      </button>
+    </h2>
+    @if (excluidas(); as l) {
+      @for (v of l; track v.id) {
+        <p class="pp-m0">
+          <strong>{{ v.codigo }}</strong> · {{ v.excluidoEm | date: 'dd/MM/yyyy' }} · {{ v.exclusaoMotivo }}
+          <button type="button" class="pp-btn pp-btn--ghost pp-btn--small" [disabled]="ocupado()" (click)="restaurar(v)">Restaurar</button>
+        </p>
+      } @empty {
+        <p class="hint pp-m0">Nenhuma vaga excluída.</p>
+      }
+    }
+  </section>
+}
+
 <mat-menu #menu="matMenu">
   <ng-template matMenuContent let-vaga="vaga">
     @if (vaga.clienteNome) {
@@ -124,5 +145,11 @@
       <mat-icon>person_add</mat-icon>
       <span>{{ vaga.clienteId ? 'Trocar mensalista' : 'Vincular mensalista' }}</span>
     </button>
+    @if (isAdmin()) {
+      <button type="button" mat-menu-item [disabled]="vaga.status === 'OCUPADA'" (click)="excluir(vaga)">
+        <mat-icon>delete</mat-icon>
+        <span>{{ vaga.status === 'OCUPADA' ? 'Libere a vaga para excluir' : 'Excluir vaga' }}</span>
+      </button>
+    }
   </ng-template>
 </mat-menu>

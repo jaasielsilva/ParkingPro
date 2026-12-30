@@ -7,7 +7,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { origemPagamento, situacaoCobranca, situacaoPagamento } from '../../../core/api/cobranca';
 import { formatarDocumento, hoje, mensagemDeErro, nomeDoMes } from '../../../core/api/format';
 import { ParkingApi } from '../../../core/api/parking.api';
-import { Empresa, Mensalidade, Pagamento } from '../../../core/api/parking.models';
+import { Mensalidade, Pagamento } from '../../../core/api/parking.models';
 import { FeedbackService } from '../../../core/feedback/feedback.service';
 import { Feedback } from '../../../shared/feedback/feedback';
 import { PageHeader } from '../../../shared/page-header/page-header';
@@ -28,7 +28,6 @@ export class CobrancaDetalhe implements OnInit {
 
   protected readonly cobranca = signal<Mensalidade | null>(null);
   protected readonly pagamentos = signal<Pagamento[]>([]);
-  protected readonly empresas = signal<Empresa[]>([]);
   protected readonly ocupado = signal(false);
   protected readonly erro = signal('');
   protected readonly situacao = situacaoCobranca;
@@ -38,12 +37,7 @@ export class CobrancaDetalhe implements OnInit {
   protected readonly nomeDoMes = nomeDoMes;
 
   ngOnInit(): void {
-    this.api.empresas().subscribe({ next: (e) => this.empresas.set(e), error: () => undefined });
     this.carregar();
-  }
-
-  protected nomeEmpresa(id: number): string {
-    return this.empresas().find((e) => e.id === id)?.nome ?? '—';
   }
 
   protected async receber(m: Mensalidade): Promise<void> {

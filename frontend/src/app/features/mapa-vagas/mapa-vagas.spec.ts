@@ -1,7 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { comPapel } from '../../core/auth/auth.testing';
+import { FeedbackService } from '../../core/feedback/feedback.service';
 import { MapaVagas } from './mapa-vagas';
 
 // 25 vagas, fora de ordem: a primeira livre, as demais ocupadas.
@@ -15,9 +18,9 @@ const VAGAS = Array.from({ length: 25 }, (_, i) => ({
 })).reverse();
 
 describe('MapaVagas', () => {
-  function montar() {
+  function montar(extra: Provider[] = []) {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), ...extra],
     });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(MapaVagas);
@@ -80,5 +83,30 @@ describe('MapaVagas', () => {
     expect(http.expectOne('/api/v1/vagas/2/status').request.body).toEqual({ status: 'RESERVADA', clienteId: 5 });
     opcoes[0].click();
     expect(http.expectOne('/api/v1/vagas/2/status').request.body).toEqual({ status: 'LIVRE', clienteId: null });
+  });
+
+  it('administrador exclui vaga livre com motivo e restaura uma excluida', async () => {
+    const { fixture, http, el } = montar([
+      comPapel('ADMIN'),
+      { provide: FeedbackService, useValue: { perguntar: vi.fn().mockResolvedValue('obra'), sucesso: vi.fn() } },
+    ]);
+    el.querySelector<HTMLButtonElement>('.vaga')!.click();
+    fixture.detectChanges();
+    const opcoes = document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item');
+    expect(opcoes[4].textContent).toContain('Excluir vaga');
+    opcoes[4].click();
+    await fixture.whenStable();
+    const req = http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/vagas/1');
+    expect(req.request.body).toEqual({ motivo: 'obra' });
+
+    const botao = (t: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === t)!;
+    botao('Mostrar').click();
+    http
+      .expectOne((r) => r.params.get('situacao') === 'EXCLUIDOS')
+      .flush({ resumo: {}, vagas: [{ id: 7, empresaId: 1, codigo: 'V099', status: 'LIVRE', excluidoEm: '2026-12-01T12:00:00Z' }] });
+    req.flush(null);
+    fixture.detectChanges();
+    botao('Restaurar').click();
+    http.expectOne('/api/v1/vagas/7/restaurar');
   });
 });

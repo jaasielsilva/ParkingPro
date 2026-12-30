@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.cliente;
 
-import com.jaasielsilva.parkingpro.tenant.TenantScopedEntity;
+import com.jaasielsilva.parkingpro.tenant.RegistroExcluivel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -15,7 +16,8 @@ import java.time.Instant;
 /** Cliente mensalista de uma empresa. O documento (CPF/CNPJ, so digitos) e a chave de reconhecimento do pagamento. */
 @Entity
 @Table(name = "cliente")
-public class Cliente extends TenantScopedEntity {
+@DynamicUpdate
+public class Cliente extends RegistroExcluivel {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

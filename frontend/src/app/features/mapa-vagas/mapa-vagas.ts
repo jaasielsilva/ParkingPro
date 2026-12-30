@@ -1,7 +1,9 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { mensagemDeErro } from '../../core/api/format';
 import { ParkingApi } from '../../core/api/parking.api';
@@ -27,7 +29,7 @@ interface Bloco {
  */
 @Component({
   selector: 'app-mapa-vagas',
-  imports: [EscolherCliente, Feedback, RouterLink, MatIconModule, MatMenuModule, PageHeader],
+  imports: [DatePipe, EscolherCliente, Feedback, RouterLink, MatIconModule, MatMenuModule, PageHeader],
   templateUrl: './mapa-vagas.html',
   styleUrl: './mapa-vagas.scss',
 })
@@ -57,6 +59,8 @@ export class MapaVagas implements OnInit {
     ocupadas: 0,
     reservadas: 0,
   });
+  /** Nulo = lista fechada. */
+  protected readonly excluidas = signal<Vaga[] | null>(null);
   protected readonly quantidade = signal(10);
   protected readonly filtro = signal<StatusVaga | null>(null);
   protected readonly busca = signal('');
@@ -151,6 +155,51 @@ export class MapaVagas implements OnInit {
         this.ocupado.set(false);
         this.erro.set(mensagemDeErro(e));
       },
+    });
+  }
+
+  protected alternarExcluidas(): void {
+    this.erro.set('');
+    if (this.excluidas()) this.excluidas.set(null);
+    else this.carregarExcluidas();
+  }
+
+  protected async excluir(v: Vaga): Promise<void> {
+    const motivo = await this.feedback.perguntar({
+      titulo: `Excluir a vaga ${v.codigo}?`,
+      campo: 'Motivo',
+      detalhe: 'Ela sai do mapa e da ocupação. Dá para restaurar depois.',
+      obrigatorio: 'Informe o motivo da exclusão',
+      confirmar: 'Excluir vaga',
+    });
+    if (motivo !== null) this.mudarCadastro(this.api.excluirVaga(v.id, motivo.trim()), `Vaga ${v.codigo} excluída`);
+  }
+
+  protected restaurar(v: Vaga): void {
+    this.mudarCadastro(this.api.restaurarVaga(v.id), `Vaga ${v.codigo} restaurada`);
+  }
+
+  private mudarCadastro(req: Observable<unknown>, aviso: string): void {
+    this.erro.set('');
+    this.ocupado.set(true);
+    req.subscribe({
+      next: () => {
+        this.ocupado.set(false);
+        void this.feedback.sucesso(aviso);
+        this.carregar();
+        if (this.excluidas()) this.carregarExcluidas();
+      },
+      error: (e) => {
+        this.ocupado.set(false);
+        this.erro.set(mensagemDeErro(e));
+      },
+    });
+  }
+
+  private carregarExcluidas(): void {
+    this.api.vagas(this.id(), 'EXCLUIDOS').subscribe({
+      next: (m) => this.excluidas.set(m.vagas),
+      error: (e) => this.erro.set(mensagemDeErro(e)),
     });
   }
 

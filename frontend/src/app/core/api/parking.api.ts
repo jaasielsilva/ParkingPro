@@ -17,8 +17,10 @@ import {
   Conciliacao,
   Dashboard,
   Empresa,
+  EventoAuditoria,
   MapaVagas,
   Mensalidade,
+  ModuloAuditoria,
   Page,
   Pagamento,
   Pessoa,
@@ -26,6 +28,7 @@ import {
   ResumoCobrancas,
   ResumoVagas,
   SituacaoMensalidade,
+  SituacaoRegistro,
   StatusPagamento,
   StatusVaga,
   TokenWebhook,
@@ -40,6 +43,16 @@ export type AtendimentoConfigInput = {
   numerosTeste: string;
 };
 export type FiltroCobrancas = { mes: string; situacao: SituacaoMensalidade; empresaId?: number; busca?: string };
+/** Datas yyyy-MM-dd, inclusive; campo vazio = sem o filtro. */
+export type FiltroAuditoria = {
+  de?: string;
+  ate?: string;
+  modulo?: ModuloAuditoria | '';
+  pessoa?: number;
+  resultado?: 'SUCESSO' | 'FALHA' | '';
+  /** Id do evento mais novo ja visto: mantem as paginas estaveis enquanto a trilha cresce. */
+  ateId?: number;
+};
 export type ClienteInput = {
   empresaId: number;
   nome: string;
@@ -51,6 +64,10 @@ export type ClienteInput = {
   diaVencimento: number;
   ativo: boolean;
 };
+
+function semVazios(v: Record<string, string | number | undefined>): Record<string, string | number> {
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined && x !== '')) as Record<string, string | number>;
+}
 
 /** Cliente HTTP dos modulos do ParkingPro. O tenant e o papel vem do token, nunca de parametros. */
 @Injectable({ providedIn: 'root' })
@@ -64,8 +81,8 @@ export class ParkingApi {
     });
   }
 
-  empresas(): Observable<Empresa[]> {
-    return this.http.get<Empresa[]>(`${this.base}/empresas`);
+  empresas(situacao?: SituacaoRegistro): Observable<Empresa[]> {
+    return this.http.get<Empresa[]>(`${this.base}/empresas`, { params: semVazios({ situacao }) });
   }
   criarEmpresa(v: EmpresaInput): Observable<Empresa> {
     return this.http.post<Empresa>(`${this.base}/empresas`, v);
@@ -73,11 +90,19 @@ export class ParkingApi {
   atualizarEmpresa(id: number, v: EmpresaInput): Observable<Empresa> {
     return this.http.put<Empresa>(`${this.base}/empresas/${id}`, v);
   }
+  /** Exclusao logica: o motivo vai no corpo, para nao aparecer em log de acesso. */
+  excluirEmpresa(id: number, motivo: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/empresas/${id}`, { body: { motivo } });
+  }
+  restaurarEmpresa(id: number): Observable<Empresa> {
+    return this.http.post<Empresa>(`${this.base}/empresas/${id}/restaurar`, null);
+  }
 
-  clientes(busca: string, page: number, size: number, empresaId?: number): Observable<Page<ClienteResumo>> {
+  clientes(busca: string, page: number, size: number, empresaId?: number, situacao?: SituacaoRegistro): Observable<Page<ClienteResumo>> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (busca.trim()) params = params.set('busca', busca.trim());
     if (empresaId) params = params.set('empresaId', empresaId);
+    if (situacao) params = params.set('situacao', situacao);
     return this.http.get<Page<ClienteResumo>>(`${this.base}/clientes`, { params });
   }
   cliente(id: number): Observable<ClienteFicha> {
@@ -88,6 +113,12 @@ export class ParkingApi {
   }
   atualizarCliente(id: number, v: ClienteInput): Observable<ClienteFicha> {
     return this.http.put<ClienteFicha>(`${this.base}/clientes/${id}`, v);
+  }
+  excluirCliente(id: number, motivo: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/clientes/${id}`, { body: { motivo } });
+  }
+  restaurarCliente(id: number): Observable<ClienteFicha> {
+    return this.http.post<ClienteFicha>(`${this.base}/clientes/${id}/restaurar`, null);
   }
   eliminarContatos(id: number): Observable<ClienteFicha> {
     return this.http.post<ClienteFicha>(`${this.base}/clientes/${id}/eliminar-contatos`, null);
@@ -163,6 +194,13 @@ export class ParkingApi {
     });
   }
 
+  auditoria(f: FiltroAuditoria, page: number, size: number): Observable<Page<EventoAuditoria>> {
+    return this.http.get<Page<EventoAuditoria>>(`${this.base}/admin/auditoria`, { params: semVazios({ ...f, page, size }) });
+  }
+  auditoriaCsv(f: FiltroAuditoria): Observable<Blob> {
+    return this.http.get(`${this.base}/admin/auditoria.csv`, { params: semVazios(f), responseType: 'blob' });
+  }
+
   equipe(): Observable<Pessoa[]> {
     return this.http.get<Pessoa[]>(`${this.base}/admin/equipe`);
   }
@@ -223,14 +261,19 @@ export class ParkingApi {
     return this.http.post<ConversaResumo>(`${this.base}/atendimento/conversas/${id}/finalizar`, null);
   }
 
-  vagas(empresaId?: number): Observable<MapaVagas> {
-    const params = empresaId ? new HttpParams().set('empresaId', empresaId) : new HttpParams();
-    return this.http.get<MapaVagas>(`${this.base}/vagas`, { params });
+  vagas(empresaId?: number, situacao?: SituacaoRegistro): Observable<MapaVagas> {
+    return this.http.get<MapaVagas>(`${this.base}/vagas`, { params: semVazios({ empresaId, situacao }) });
   }
   gerarVagas(empresaId: number, quantidade: number): Observable<ResumoVagas> {
     return this.http.post<ResumoVagas>(`${this.base}/vagas/gerar`, { empresaId, quantidade });
   }
   alterarVaga(id: number, status: StatusVaga, clienteId: number | null = null): Observable<Vaga> {
     return this.http.patch<Vaga>(`${this.base}/vagas/${id}/status`, { status, clienteId });
+  }
+  excluirVaga(id: number, motivo: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/vagas/${id}`, { body: { motivo } });
+  }
+  restaurarVaga(id: number): Observable<Vaga> {
+    return this.http.post<Vaga>(`${this.base}/vagas/${id}/restaurar`, null);
   }
 }

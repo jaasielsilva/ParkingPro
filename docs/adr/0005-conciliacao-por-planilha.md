@@ -8,7 +8,7 @@ O cliente controla os mensalistas em planilha e quer que o sistema reconheça o 
 ## Decisão
 - O operador exporta a planilha para CSV (`documento;valor;data`, separador `;` ou `,`, cabeçalho opcional) e a envia em `POST /api/v1/pagamentos/conciliacao`. O parser roda no servidor (`PlanilhaParser`), limitado a 5.000 linhas / ~1 MB.
 - **Reconhecimento:** cliente pelo documento (CPF/CNPJ, só dígitos) **e** valor igual ao de uma mensalidade em aberto (a mais antiga primeiro). Bateu → pagamento `CONFIRMADO` + mensalidade `PAGA`. Não bateu (documento desconhecido, cliente inativo, valor diferente, sem mensalidade em aberto) → pagamento `EM_CONFERENCIA` com o motivo; o operador confirma (escolhendo a mensalidade) ou rejeita.
-- **Idempotência:** linha com mesmo documento + valor + data de um pagamento já existente é contada como duplicada e ignorada; reenviar o arquivo não gera baixa dupla.
+- **Idempotência por contagem:** a N-ésima linha igual (documento + valor + data) só é ignorada se já houver N pagamentos iguais não rejeitados. Reenviar o arquivo não duplica, e dois Pix iguais no mesmo dia entram os dois. O segundo igual, e a linha que volta depois de rejeitada, vão para conferência: nunca dão baixa sozinhos, porque podem ser engano da planilha.
 - Linhas inválidas são reportadas com o número da linha e não interrompem o processamento.
 - Baixa concorrente da mesma mensalidade é barrada por `@Version` (409).
 - Baixas e conferências são auditadas (`PAGAMENTO_BAIXA`, `PAGAMENTO_CONFERIDO`, `CONCILIACAO_IMPORTADA`) sem dados pessoais no detalhe.

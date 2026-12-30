@@ -111,8 +111,9 @@ public class AtendimentoController {
     }
 
     @PatchMapping("/pedidos/{id}")
-    public PedidoResponse atualizarPedido(@PathVariable Long id, @Valid @RequestBody PedidoUpdate req) {
-        return PedidoResponse.of(service.atualizarPedido(id, req.status(), req.observacao()));
+    public PedidoResponse atualizarPedido(@PathVariable Long id, @Valid @RequestBody PedidoUpdate req,
+                                          @AuthenticationPrincipal AuthPrincipal user) {
+        return PedidoResponse.of(service.atualizarPedido(id, req.status(), req.observacao(), user));
     }
 
     // ---------- caixa de conversas ----------
@@ -160,8 +161,8 @@ public class AtendimentoController {
     }
 
     @PostMapping("/conversas/{id}/finalizar")
-    public ConversaService.Resumo finalizar(@PathVariable Long id) {
-        var acao = conversas.finalizar(id);
+    public ConversaService.Resumo finalizar(@PathVariable Long id, @AuthenticationPrincipal AuthPrincipal user) {
+        var acao = conversas.finalizar(id, user);
         if (acao.enviar()) {
             conversas.acordarFila();
         }

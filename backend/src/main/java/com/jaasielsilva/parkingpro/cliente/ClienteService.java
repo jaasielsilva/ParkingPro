@@ -11,8 +11,10 @@ import com.jaasielsilva.parkingpro.security.AuthPrincipal;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
 import com.jaasielsilva.parkingpro.shared.Documento;
 import com.jaasielsilva.parkingpro.shared.Fuso;
+import com.jaasielsilva.parkingpro.shared.SituacaoRegistro;
 import com.jaasielsilva.parkingpro.user.Papel;
 import com.jaasielsilva.parkingpro.vaga.StatusVaga;
+import com.jaasielsilva.parkingpro.vaga.Vaga;
 import com.jaasielsilva.parkingpro.vaga.VagaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -56,9 +58,11 @@ public class ClienteService {
 
     /** O operador nao busca por documento: por tentativas, ele descobriria os digitos que a lista mascara. */
     @Transactional(readOnly = true)
-    public Page<Cliente> buscar(String busca, Long empresaId, Pageable pageable, AuthPrincipal user) {
+    public Page<Cliente> buscar(String busca, Long empresaId, SituacaoRegistro situacao, Pageable pageable, AuthPrincipal user) {
+        boolean excluidos = situacao.excluidos(user);
         String documento = user.papel() == Papel.USER ? "" : Busca.documento(busca);
-        return clientes.buscar(Busca.texto(busca), documento, empresaId, pageable);
+        return excluidos ? clientes.buscarExcluidos(Busca.texto(busca), documento, empresaId, pageable)
+                : clientes.buscar(Busca.texto(busca), documento, empresaId, pageable);
     }
 
     /** Quantas mensalidades vencidas cada cliente tem. Quem esta em dia nao aparece no mapa. */
@@ -73,17 +77,21 @@ public class ClienteService {
         return total;
     }
 
-    /** Ficha completa (documento e contato sem mascara): cada abertura fica registrada na auditoria. */
+    /** Ficha completa (documento e contato sem mascara): cada abertura fica na auditoria. Excluido, so o ADMIN abre. */
     @Transactional(readOnly = true)
     public Cliente abrirFicha(Long id, AuthPrincipal user) {
         Cliente c = exigir(id);
+        if (c.isExcluido() && user.papel() != Papel.ADMIN) {
+            throw naoEncontrado();
+        }
         registrar(TipoEvento.CLIENTE_DADOS_CONSULTADOS, user, "cliente=" + id);
         return c;
     }
 
+    /** Inclui excluidos: os pedidos do titular (LGPD) valem tambem para eles. */
     @Transactional(readOnly = true)
     public Cliente exigir(Long id) {
-        return clientes.findById(id).orElseThrow(() -> BusinessException.notFound("Cliente nao encontrado"));
+        return clientes.findById(id).orElseThrow(ClienteService::naoEncontrado);
     }
 
     @Transactional
@@ -101,7 +109,7 @@ public class ClienteService {
 
     @Transactional
     public Cliente atualizar(Long id, Dados d, AuthPrincipal user) {
-        Cliente c = exigir(id);
+        Cliente c = exigirVigente(id);
         exigirEmpresa(d.empresaId());
         String documento = Documento.normalizar(d.documento());
         // O documento atual e aceito como esta (ha cadastros antigos com digito errado); so a correcao e validada.
@@ -143,25 +151,69 @@ public class ClienteService {
     @Transactional
     public Cliente eliminarContatos(Long id, AuthPrincipal user) {
         Cliente c = exigir(id);
-        if (!mensalidades.findByClienteIdAndStatusOrderByCompetenciaAsc(id, StatusMensalidade.ABERTA).isEmpty()) {
-            throw BusinessException.conflict("O cliente tem cobranca em aberto. Receba ou cancele antes de eliminar os dados");
-        }
+        exigirContaQuitada(id, "eliminar os dados");
         conversas.apagarDoCliente(id, c.getTelefone());
         if (c.getEmail() != null) {
             emails.apagarDestinatario(user.tenantId(), c.getEmail());
         }
         c.eliminarContatos();
-        vagas.findByClienteId(id).forEach(v -> v.definir(StatusVaga.LIVRE, null));
-        registrar(TipoEvento.CLIENTE_CONTATOS_ELIMINADOS, user, "cliente=" + id);
+        int liberadas = liberarVagas(id);
+        registrar(TipoEvento.CLIENTE_CONTATOS_ELIMINADOS, user, "cliente=" + id + " vagasLiberadas=" + liberadas);
         return c;
     }
 
+    /** Exclusao logica: marca quem, quando e por que, e libera a vaga. O historico financeiro continua com o nome. */
+    @Transactional
+    public void excluir(Long id, String motivo, AuthPrincipal user) {
+        Cliente c = exigirVigente(id);
+        exigirContaQuitada(id, "excluir");
+        int liberadas = liberarVagas(id);
+        c.excluir(user.userId(), motivo);
+        registrar(TipoEvento.CLIENTE_EXCLUIDO, user, "cliente=" + id + " vagasLiberadas=" + liberadas);
+    }
+
+    /** Volta ao cadastro como estava; a vaga liberada na exclusao nao volta sozinha. */
+    @Transactional
+    public Cliente restaurar(Long id, AuthPrincipal user) {
+        Cliente c = exigir(id);
+        if (!c.isExcluido()) {
+            throw BusinessException.conflict("Este cliente nao esta excluido");
+        }
+        exigirDocumentoLivre(c.getDocumento());
+        if (empresas.findVigente(c.getEmpresaId()).isEmpty()) {
+            throw BusinessException.conflict("O estacionamento deste cliente esta excluido. Restaure o estacionamento antes");
+        }
+        c.restaurar();
+        registrar(TipoEvento.CLIENTE_RESTAURADO, user, "cliente=" + id);
+        return c;
+    }
+
+    private Cliente exigirVigente(Long id) {
+        return clientes.findVigente(id).orElseThrow(ClienteService::naoEncontrado);
+    }
+
+    private static BusinessException naoEncontrado() {
+        return BusinessException.notFound("Cliente nao encontrado");
+    }
+
+    private void exigirContaQuitada(Long id, String acao) {
+        if (!mensalidades.findByClienteIdAndStatusOrderByCompetenciaAsc(id, StatusMensalidade.ABERTA).isEmpty()) {
+            throw BusinessException.conflict("O cliente tem cobranca em aberto. Receba ou cancele antes de " + acao);
+        }
+    }
+
+    private int liberarVagas(Long clienteId) {
+        List<Vaga> ocupadas = vagas.findByClienteId(clienteId);
+        ocupadas.forEach(v -> v.definir(StatusVaga.LIVRE, null));
+        return ocupadas.size();
+    }
+
     private void exigirEmpresa(Long empresaId) {
-        empresas.findById(empresaId).orElseThrow(() -> BusinessException.badRequest("Empresa invalida"));
+        empresas.findVigente(empresaId).orElseThrow(() -> BusinessException.badRequest("Empresa invalida"));
     }
 
     private void exigirDocumentoLivre(String documento) {
-        if (clientes.existsByDocumento(documento)) {
+        if (clientes.existsByDocumentoAndExcluidoEmIsNull(documento)) {
             throw BusinessException.conflict("Ja existe um cliente com este documento");
         }
     }

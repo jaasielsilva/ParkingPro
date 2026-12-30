@@ -22,6 +22,7 @@ describe('Sidebar', () => {
     expect(el.querySelector('.conta__inicial')!.textContent).toBe('A');
     expect(menu.some((t) => t.includes('Equipe'))).toBe(true);
     expect(menu.some((t) => t.includes('Sair'))).toBe(true);
+    expect(document.querySelector('a.mat-mdc-menu-item[href="/configuracoes/seguranca"]')?.textContent).toContain('Senha e segurança');
   });
 
   it('operador nao ve dinheiro nem equipe', () => {

@@ -64,6 +64,7 @@ public class AccountService {
         usuarios.findByEmail(email).filter(u -> u.isAtivo() && !u.isEmailVerificado()).ifPresent(u -> {
             String token = tokens.emitir(u.getId(), TipoToken.VERIFICACAO_EMAIL, Duration.ofHours(24));
             mailer.sendVerification(u.getEmail(), u.getNome(), token);
+            audit.sucesso(TipoEvento.EMAIL_VERIFICACAO_REENVIADA, u.getId(), u.getTenantId(), null);
         });
     }
 

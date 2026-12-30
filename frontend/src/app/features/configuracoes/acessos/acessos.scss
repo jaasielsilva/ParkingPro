@@ -1,0 +1,60 @@
+.perfis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+
+  h3 {
+    margin: 12px 0 4px;
+    font: 600 14px/1.3 Inter, Roboto, sans-serif;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+}
+
+// Mesmas larguras em todos os modulos: as colunas dos perfis ficam alinhadas entre os quadros.
+.matriz {
+  table-layout: fixed;
+
+  td {
+    vertical-align: top;
+  }
+}
+
+.acao {
+  font-weight: 600;
+}
+
+.nivel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--mat-sys-on-surface-variant);
+
+  .mat-icon {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.nivel--sim {
+  color: var(--pp-green-text);
+}
+
+.hint {
+  display: block;
+}
+
+// Em cartoes (tela estreita) a acao vira o titulo do cartao.
+@container (max-width: 740px) {
+  .matriz .acao {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}

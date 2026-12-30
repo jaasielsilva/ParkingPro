@@ -11,7 +11,8 @@
     Salve a planilha como <strong>CSV</strong> com as colunas
     <code>documento;valor;data</code> (CPF/CNPJ, valor pago e data dd/mm/aaaa). O sistema reconhece
     o cliente pelo documento, confere o valor e dá baixa na mensalidade mais antiga em aberto. O que
-    não bater fica em conferência. Reenviar o mesmo arquivo não duplica nada.
+    não bater fica em conferência. Reenviar o mesmo arquivo não
+    duplica nada. Pagamento igual a outro do mesmo dia, ou rejeitado antes, também espera conferência.
   </p>
   <input #arq type="file" accept=".csv,text/csv" hidden (change)="importar(arq)" />
   <button class="pp-btn" type="button" [disabled]="enviando()" (click)="arq.click()">
@@ -145,7 +146,7 @@
   </section>
 }
 
-<section class="pp-card">
+<section class="pp-card pp-lista" [attr.aria-busy]="carregando()">
   <h2 class="pp-card__title">
     <span><mat-icon>credit_card</mat-icon>Histórico</span>
   </h2>

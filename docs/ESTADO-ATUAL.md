@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Projeto** | ParkingPro — Gestão Inteligente de Estacionamentos (sobre a casca genérica) |
-| **Data de referência** | 2026-12-29 |
-| **Versão do documento** | 2.0 |
-| **Referência no código** | branch `feat/cobrancas-base-e-telas` |
+| **Data de referência** | 2026-12-30 |
+| **Versão do documento** | 2.1 |
+| **Referência no código** | branch `main` |
 | **Escopo** | Backend (Spring Boot), frontend (Angular), banco (SQL Server), infraestrutura (Docker/CI) e segurança |
 
 > Descreve o que está no código. Não registra se a versão já foi publicada: `push` na `main` publica depois de a esteira passar (`deploy/vps/README.md`). As verificações manuais e varreduras com data própria (§10.2 e §11) valem para aquela data.
@@ -16,13 +16,13 @@
 
 O ParkingPro controla mensalistas de vários estacionamentos: emite as cobranças do mês, importa a planilha de pagamentos, dá baixa no que reconhece e deixa o resto para conferência. Foi construído sobre uma casca com autenticação, multi-tenancy, auditoria, banco com permissões mínimas, Docker e CI com varredura de vulnerabilidades.
 
-Esta entrega acrescenta três papéis, equipe por convite, proteção contra baixa dupla no banco, cobranças com prévia e cancelamento, relatórios no servidor, recursos de LGPD, sino de notificações e telas reorganizadas em sete itens de menu (ADR 0008).
+Esta entrega acrescenta três papéis, equipe por convite, proteção contra baixa dupla no banco, cobranças com prévia e cancelamento, relatórios no servidor, recursos de LGPD, sino de notificações e telas reorganizadas em sete itens de menu (ADR 0008). Em seguida vieram a auditoria de todos os módulos com tela própria, a exclusão lógica de cadastros (ADR 0009), a matriz e a revisão de acesso (ADR 0010) e a central de Configurações.
 
 | Indicador | Situação |
 |---|---|
-| Testes do backend | 183 testes (101 unitários e 82 de integração), todos passando |
-| Testes do frontend | 83 testes, todos passando |
-| Scripts SQL | `000` a `018`. `016` e `017` alteram dados existentes: leia o §7 antes de aplicar |
+| Testes do backend | 223 testes (110 unitários e 113 de integração), todos passando |
+| Testes do frontend | 105 testes, todos passando |
+| Scripts SQL | `000` a `020`. `016` e `017` alteram dados existentes: leia o §7 antes de aplicar |
 | Varredura de vulnerabilidades | Trivy e `npm audit` na esteira; 1 exceção aceita até 2027-03-31 (§11) |
 | Cobrança por provedor (Asaas) | **Não existe.** É a próxima etapa (§15) |
 | O que depende do ambiente | HTTPS real, segredos em cofre, SMTP, cópia externa do backup: `docs/product/launch-checklist.md` |
@@ -86,6 +86,8 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 
 - A autorização é do servidor: `/api/v1/admin/**` só para `ADMIN` (`SecurityConfig`) e `@PreAuthorize` nos demais. O cliente nunca escolhe papel ou tenant (ADR 0008).
 - **Equipe** (`/configuracoes/equipe`, só `ADMIN`): o administrador convida por e-mail; a pessoa cria a própria senha por um link de uso único que vale 48 h (usar o link também confirma o e-mail). Mudar o papel ou desativar encerra as sessões dela na hora. Ninguém altera o próprio acesso.
+- **Matriz de acesso** (`/configuracoes/acessos`, só `ADMIN`): o que cada papel vê e faz, a partir de `acesso/MatrizDeAcesso`. Um teste compara a matriz com a regra real de cada endpoint e falha se surgir endpoint fora dela. Documento: `docs/seguranca/MATRIZ-DE-ACESSO.md`.
+- **Revisão de acessos** (`/configuracoes/revisao-acessos`, só `ADMIN`): a cada 90 dias o administrador decide, pessoa por pessoa, manter, mudar o papel ou remover o acesso. O próprio acesso é revisto por outro administrador, se houver. A revisão concluída não muda mais e gera evidência em CSV. Apoia os controles A.5.15, A.5.18, A.8.2 e A.8.3 da ISO 27001:2022; não é certificação (ADR 0010).
 - O script `017` converteu quem era `USER` em `FINANCEIRO`, para não perder acesso.
 
 ### 4.3 Multi-tenancy
@@ -99,6 +101,8 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 - **Cobranças:** filtros por mês (ou todos), situação, estacionamento e busca, com resumo do mês, tudo no servidor. Cancelar (`ADMIN`) exige motivo e só vale para cobrança em aberto.
 - **Baixa** manual ou por planilha CSV (ADR 0005). O que não bate vai para conferência, em que se escolhe o cliente e a cobrança de qualquer mês. Valor diferente ou outro pagador só com motivo; a diferença aceita fica gravada.
 - **Sem baixa dupla:** `@Version` no pagamento, no máximo um confirmado por mensalidade (índice único) e `chave_externa` única por conta. Linha de planilha parecida com uma baixa manual (mesmo cliente e valor, até 5 dias) vai para conferência.
+- **Repetição na planilha:** reenviar o arquivo não duplica. O segundo pagamento igual (documento, valor e dia) e a linha que volta depois de rejeitada entram, mas sempre em conferência.
+- **Exclusão lógica:** cliente, estacionamento e vaga são marcados (`excluido_em`), não apagados. Somem das telas, da emissão, da conciliação e do bot; cobranças e relatórios antigos mantêm o nome. Só `ADMIN` exclui, restaura e vê os excluídos. A eliminação da LGPD continua física.
 - **Comprovante** por e-mail na baixa, com reenvio (ADR 0007).
 - **Clientes:** CPF/CNPJ validado pelo dígito, inclusive CNPJ alfanumérico. A lista sai mascarada; a ficha completa é de `ADMIN` e `FINANCEIRO`, e cada abertura fica na auditoria.
 - **LGPD** (`ADMIN`, na ficha do cliente): exportar os dados do titular (JSON) e eliminar contatos. A eliminação apaga placa, telefone, e-mail, as conversas do WhatsApp (mensagens, pedidos e envios) e os e-mails da fila para o cliente, inativa o cadastro e libera a vaga; nome, documento e histórico ficam pela guarda fiscal. É recusada se houver cobrança em aberto.
@@ -106,11 +110,11 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 
 ### 4.3c Sino de notificações
 - Cada pessoa tem a sua cópia do aviso, que expira em 7 dias. O texto não leva dado pessoal.
-- Avisos: pagamentos para conferir após importar a planilha (`ADMIN` e `FINANCEIRO`, menos quem importou), novo pedido no atendimento (todos) e cobranças vencidas ontem (`ADMIN` e `FINANCEIRO`, todo dia às 8h de Brasília).
+- Avisos: pagamentos para conferir após importar a planilha (`ADMIN` e `FINANCEIRO`, menos quem importou), novo pedido no atendimento (todos) e cobranças vencidas ontem (`ADMIN` e `FINANCEIRO`, todo dia às 8h de Brasília). Administradores recebem lembrete quando a revisão de acessos vence (no máximo um por semana).
 - A tela consulta a cada 30 s, só com a aba visível (sem websocket).
 
 ### 4.4 Auditoria
-Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): cadastro, login (sucesso/falha/MFA pendente), logout, logout de todos, reuso de refresh token, e-mail verificado, pedido/conclusão de redefinição de senha, troca de senha, MFA habilitado/desabilitado/falha, uso de código de recuperação. Do negócio: baixa, conferência, importação de planilha, reenvio de comprovante, emissão e cancelamento de cobranças, cadastro e alteração de cliente (só os nomes dos campos), consulta da ficha completa, eliminação de contatos, exportação de dados, convite e alteração de acesso da equipe, e eventos do canal de WhatsApp. Cada evento guarda tipo, resultado, usuário, tenant, IP, `correlationId` e detalhe (**sem senhas/tokens/segredos**). Consulta: `GET /api/v1/admin/auditoria` (ADMIN, só do próprio tenant).
+Toda ação que altera dados gera um evento em `evento_auditoria` (só INSERT pela aplicação), além da abertura da ficha completa, das exportações, da consulta à própria auditoria e do acesso negado (403). Cada evento guarda tipo, resultado, usuário, tenant, IP, `correlationId` e detalhe com ids, situações e nomes de campos, nunca valores pessoais, segredos ou texto de mensagem. O sucesso só é gravado depois do commit. Consulta e CSV em Configurações › Auditoria (`ADMIN`, só da própria conta). Abrir uma tela comum não gera evento. Um teste falha se surgir endpoint de alteração sem classificação. Ver `docs/seguranca/AUDITORIA-E-EXCLUSAO.md` e ADR 0009.
 
 ### 4.4b Atendimento por WhatsApp (fases 1, 1b e caixa de conversas)
 - Bot **receptivo** e de fluxo simples (ADR 0006, plano em `docs/product/plano-comprovante-whatsapp.md`): menu com uma opção, "falar com a equipe", que pede o motivo em uma frase e abre um pedido para a equipe. Só responde a quem escreveu primeiro; sessão expira em 30 min; `menu` reinicia.
@@ -127,7 +131,9 @@ Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): ca
 ### 4.5 Frontend
 - Telas públicas: login (com etapa de MFA), cadastro, esqueci a senha, redefinir senha, confirmar e-mail.
 - Área logada: menu lateral de sete itens (Início, Cobranças, Clientes, Estacionamentos, Atendimento, Relatórios, Configurações); o Operador não vê Cobranças nem Relatórios. No celular o menu vira gaveta. O sino fica no topo de cada tela, e o menu da conta (senha e segurança, equipe, instalar o app, sair) no rodapé da barra lateral.
-- Cobranças tem as abas Mensalidades e Pagamentos e conferência; Configurações tem Minha conta, Equipe e WhatsApp (`shared/abas`). O mapa de vagas abre dentro de cada estacionamento. `shared/escolher-cliente` é a busca de cliente usada na conferência e nas vagas.
+- Cobranças tem as abas Mensalidades e Pagamentos e conferência (`shared/abas`). Configurações é uma central de cartões filtrados pelo papel: Senha e segurança (todos), Equipe, Perfis e acessos, Revisão de acessos, Auditoria e WhatsApp (`ADMIN`).
+- Nas listas, a paginação fica sempre no pé da área visível (classes `.pp-tela-lista` e `.pp-lista` em `styles.scss`).
+- O mapa de vagas abre dentro de cada estacionamento. `shared/escolher-cliente` é a busca de cliente usada na conferência e nas vagas.
 - Endereços antigos (`/mensalidades`, `/pagamentos`, `/empresas`, `/mapa-vagas`, `/seguranca`, `/atendimento/configuracao`) redirecionam para os novos.
 - Fontes e ícones são servidos pelo próprio site: nada vem do Google, e a CSP não libera nenhum domínio externo.
 - Guards de rota, interceptor (token, renovação automática em 401, `X-Requested-With`), tratamento de erros sem expor detalhes técnicos.
@@ -148,7 +154,7 @@ Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): ca
 | 3 | **Token fora do alcance do JavaScript** | Access token só em memória; refresh em cookie `HttpOnly; SameSite=Strict` | Teste manual no navegador: `localStorage` só tem `app.theme`, `sessionStorage` vazio, `document.cookie` vazio; sessão restaurada após recarregar; teste unitário confirma ausência de storage |
 | 4 | **Recuperação de senha, e-mail verificado, MFA, cadastro controlável** | Ver §4.1 | `cadastroExigeVerificacaoDeEmail…`, `esqueciASenha…` (incl. e-mail inexistente = resposta idêntica, sem envio), `mfaLoginExige…`, `tokenMfaNaoAbreRotasProtegidas`, `codigoDeRecuperacaoFuncionaUmaUnicaVez`, `desativarMfaExigeSenhaECodigo`, `RegistrationDisabledIntegrationTest`; TOTP validado contra os vetores da RFC 6238 (`TotpServiceTest`) |
 | 5 | **HTTPS e HSTS** | Override `docker-compose.https.yml`: nginx com TLS 1.2/1.3, redirecionamento HTTP→HTTPS, `Strict-Transport-Security` (2 anos), cookie `Secure` | Verificado com `curl` (cabeçalho HSTS, `Set-Cookie … Secure; HttpOnly; SameSite=Strict`, redirecionamento 301) usando certificado autoassinado |
-| 6 | **Banco com menor privilégio** | A aplicação usa `app_runtime` (`db_datareader` + `db_datawriter`, sem DDL); `DENY UPDATE/DELETE` na auditoria, `DENY DELETE` em `pagamento` e `mensalidade` e `DENY` de escrita em `schema_version`. O `sa` só roda o `apply.sh` | Verificado com `sqlcmd` como `app_runtime`: `DELETE/UPDATE` na auditoria, `UPDATE` em `schema_version`, `CREATE TABLE`, `DROP TABLE` → todos negados; leitura funciona; a aplicação sobe e opera nesse usuário. O `DENY DELETE` de `pagamento` e `mensalidade` é posterior a essa verificação |
+| 6 | **Banco com menor privilégio** | A aplicação usa `app_runtime` (`db_datareader` + `db_datawriter`, sem DDL); `DENY UPDATE/DELETE` na auditoria, `DENY DELETE` em `pagamento`, `mensalidade`, `cliente`, `empresa`, `vaga`, `usuario` e nas tabelas da revisão de acessos e `DENY` de escrita em `schema_version`. O `sa` só roda o `apply.sh` | Verificado com `sqlcmd` como `app_runtime`: `DELETE/UPDATE` na auditoria, `UPDATE` em `schema_version`, `CREATE TABLE`, `DROP TABLE` → todos negados; leitura funciona; a aplicação sobe e opera nesse usuário. O `DENY DELETE` de `pagamento` e `mensalidade` é posterior a essa verificação |
 | 7 | **Auditoria** | Ver §4.4 | `auditoriaRegistraFalhasDeLoginComEmailEIpMasSemSenha`, `areaAdminEAuditoriaSoParaAdminESoDoProprioTenant` |
 | 8 | **Varredura de dependências** | Trivy no JAR (todas as bibliotecas, inclusive transitivas) e nas imagens + `npm audit` no CI e toda segunda-feira; Dependabot semanal | Execução local (§11) |
 | 9 | **Multi-tenancy e posse** | `@TenantId` + `TenantScopedRepository`; cadastro cria tenant independente; consultas da equipe levam o tenant do administrador | `outraContaNaoAlcancaCobrancaClienteRelatorioNemEquipe` e testes de isolamento do atendimento |
@@ -209,6 +215,8 @@ Scripts em `database/scripts/` (ver `database/README.md`):
 | 016 | `pagamento`: `versao`, `ajuste`, `chave_externa` e índices únicos; `mensalidade.cancelamento_motivo` |
 | 017 | Papel `FINANCEIRO`; quem era `USER` vira `FINANCEIRO` |
 | 018 | `notificacao` (avisos do sino, um por usuário) |
+| 019 | Exclusão lógica em `cliente`, `empresa` e `vaga` (`excluido_em`, `excluido_por`, `exclusao_motivo`), unicidade só entre vigentes e índice da auditoria por tipo |
+| 020 | `revisao_acesso` e `revisao_acesso_item` (revisão periódica de acessos; uma aberta por conta) |
 
 **Antes de aplicar o `016`:** se uma mensalidade tiver mais de um pagamento confirmado, o primeiro fica e os outros voltam para a conferência (nada é apagado). O total recebido de meses passados pode diminuir até alguém resolver a fila.
 
@@ -254,7 +262,10 @@ Os scripts `009`, `016` e `017` alteram dados existentes: faça backup antes e v
 | `GET /dashboard?mes=` | autenticado | Painel; para `USER`, os campos financeiros vêm vazios |
 | `POST /admin/demo` | ADMIN, só com `APP_DEMO_ENABLED=true` | Dados de demonstração |
 | `GET /admin/equipe`, `POST /admin/equipe`, `PUT /admin/equipe/{id}`, `POST /admin/equipe/{id}/convite` | `ADMIN` | Listar, convidar, mudar papel ou desativar, reenviar convite |
-| `GET /admin/auditoria` | `ADMIN` | Trilha de auditoria (paginada) |
+| `GET /admin/auditoria?de=&ate=&modulo=&pessoa=&resultado=` (paginado), `GET /admin/auditoria.csv` | `ADMIN` | Trilha de auditoria: consulta e exportação (até 10.000 linhas) |
+| `DELETE /{clientes,empresas,vagas}/{id}` (com motivo), `POST .../{id}/restaurar`, `GET ...?situacao=EXCLUIDOS` | `ADMIN` | Exclusão lógica, restauração e lista de excluídos |
+| `GET /admin/matriz-acesso` | `ADMIN` | Matriz de acesso |
+| `GET, POST /admin/revisoes-acesso`, `GET .../situacao`, `GET .../{id}`, `PUT .../{id}/itens/{itemId}`, `POST .../{id}/concluir`, `GET .../{id}/evidencia.csv` | `ADMIN` | Revisão de acessos: histórico, abrir, decidir, concluir e evidência |
 | `GET /actuator/health` | público | Saúde |
 
 Swagger só com `SWAGGER_ENABLED=true`.
@@ -270,7 +281,7 @@ Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 
 ## 10. Qualidade e verificações realizadas
 
 ### 10.1 Testes automatizados
-Resultado da última execução: backend 183 testes (101 unitários e 82 de integração), todos passando; frontend 83 testes, todos passando.
+Resultado da última execução: backend 223 testes (110 unitários e 113 de integração), todos passando; frontend 105 testes, todos passando.
 
 | Suíte | Cobre |
 |---|---|
@@ -280,6 +291,8 @@ Resultado da última execução: backend 183 testes (101 unitários e 82 de inte
 | `IpAtrasDoProxyIntegrationTest` | IP real do cliente atrás do nginx (Tomcat de verdade) |
 | `TenantIsolationIntegrationTest` | isolamento direto no Hibernate: INSERT, consultas, sem tenant e `find` de outro tenant |
 | `PagamentoServiceTest`, `PlanilhaParserTest`, `CsvTest`, `DocumentoTest` | baixa e conciliação, leitura da planilha, CSV sem fórmulas, CPF/CNPJ |
+| `AuditoriaIntegrationTest`, `CatalogoEventosTest`, `ExclusaoLogicaIntegrationTest` | endpoint de alteração classificado, filtros e CSV da auditoria, acesso negado, excluir e restaurar, banco recusa apagar cadastro, isolamento |
+| `MatrizDeAcesso*Test`, `RevisaoAcesso*Test` | matriz contra a regra real de cada endpoint, documento em dia, ciclo da revisão, segundo revisor, isolamento, lembrete |
 | Notificações (`CobrancasVencidasJobTest`, `NotificacoesIntegrationTest`) | avisos por papel, leitura e isolamento |
 | `ExcecoesDeVulnerabilidadeTest` | falha se o código passar a usar os recursos das CVEs aceitas (§11) |
 | Atendimento (`*IntegrationTest`, `AssistenteServiceTest`, `MetaCanalTest`, `WahaCanalTest`, `WahaClientTest`, `TelefoneTest`) | webhook, bot, caixa de conversas, canais, isolamento |
@@ -331,7 +344,8 @@ O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a decifrar JWE
 - Sem pagamento parcial (aceitar uma diferença quita a mensalidade inteira) e **sem estorno** de pagamento confirmado.
 - Papéis fixos, sem permissão por estacionamento.
 - O operador vê o valor da mensalidade e se o cliente está em dia, mas não o total em aberto, e não busca clientes por CPF/CNPJ (por tentativas ele descobriria os dígitos mascarados).
-- A auditoria só é consultada pela API: não há tela.
+- **Auditoria:** nada é apagado e não há prazo de guarda definido.
+- Voltar a uma versão anterior ao script `019` faz os cadastros excluídos reaparecerem como comuns.
 - **LGPD:** não há prazo de retenção automático para clientes inativos nem para mensagens.
 - Tarefas agendadas não carregam tenant automaticamente: devem definir o `TenantContext` (veja `CobrancasVencidasJob`).
 - Os arquivos de `docs/exemplos/` usam os CPFs da demonstração antiga. Com dados de demonstração novos, as linhas caem em conferência.
@@ -371,8 +385,8 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 1. **Integração com o Asaas** (nada implementado). Começa com a conta própria em uma unidade, primeiro no sandbox. A chave é colada na tela de Configurações e guardada cifrada. Pix em destaque; boleto e cartão na página do Asaas. Multa de 2% e juros de 1% ao mês só se estiverem no contrato. O recebimento deve entrar por `PagamentoService`, com o número da cobrança em `chave_externa`.
 2. Configurar o backup cifrado fora do servidor e provar a restauração (`deploy/vps/README.md`).
 3. Acompanhar a correção do `jjwt` (CVE-2026-142242) antes de 2027-03-31 (§11) e manter o Spring Boot 4 atualizado.
-4. Definir retenção de clientes inativos e de conversas do WhatsApp.
-5. Decidir sobre MFA obrigatório para `ADMIN` e criar a tela de auditoria.
+4. Definir retenção de clientes inativos, de conversas do WhatsApp e da auditoria.
+5. Decidir sobre MFA obrigatório para `ADMIN`.
 6. Ligar a proteção de branch no GitHub exigindo CI verde; atualizar a versão fixa do Trivy no `ci.yml` periodicamente.
 7. Testar o MFA com um aplicativo real e o fluxo de e-mail com SMTP real.
 8. Revisão de segurança independente antes de abrir ao público.
@@ -382,10 +396,10 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 ## 16. Estrutura do repositório
 
 ```
-backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, relatorio/, equipe/, notificacao/, atendimento/, dashboard/, demo/)
+backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, relatorio/, equipe/, acesso/, notificacao/, atendimento/, dashboard/, demo/)
 frontend/           Angular (core/, layout/, features/, shared/) + nginx (nginx/*.conf) + Dockerfile
-database/           scripts/ (000–018), post/grants.sql, apply.sh, README.md
-docs/               ESTADO-ATUAL.md (este), GUIA-PRIMEIRO-ACESSO.md, adr/ (0001–0008), product/ (PRD, checklist de lançamento)
+database/           scripts/ (000–020), post/grants.sql, apply.sh, README.md
+docs/               ESTADO-ATUAL.md (este), GUIA-PRIMEIRO-ACESSO.md, adr/ (0001–0010), seguranca/ (matriz de acesso, auditoria e exclusão), product/ (PRD, checklist de lançamento)
 infrastructure/https/  gerador de certificado autoassinado (teste local)
 deploy/vps/         publicação, backup e teste de restauração
 scripts/            init-project.ps1

@@ -108,7 +108,12 @@ export const routes: Routes = [
       },
       {
         path: 'configuracoes',
-        title: 'Minha conta',
+        title: 'Configurações',
+        loadComponent: () => import('./features/configuracoes/central/central').then((m) => m.ConfiguracoesCentral),
+      },
+      {
+        path: 'configuracoes/seguranca',
+        title: 'Senha e segurança',
         loadComponent: () => import('./features/account/security/security').then((m) => m.Security),
       },
       {
@@ -116,6 +121,24 @@ export const routes: Routes = [
         title: 'Equipe',
         canActivate: admin,
         loadComponent: () => import('./features/configuracoes/equipe/equipe').then((m) => m.Equipe),
+      },
+      {
+        path: 'configuracoes/acessos',
+        title: 'Perfis e acessos',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/acessos/acessos').then((m) => m.Acessos),
+      },
+      {
+        path: 'configuracoes/revisao-acessos',
+        title: 'Revisão de acessos',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/revisao-acessos/revisao-acessos').then((m) => m.RevisaoAcessos),
+      },
+      {
+        path: 'configuracoes/auditoria',
+        title: 'Auditoria',
+        canActivate: admin,
+        loadComponent: () => import('./features/configuracoes/auditoria/auditoria').then((m) => m.Auditoria),
       },
       {
         path: 'configuracoes/whatsapp',
@@ -129,7 +152,7 @@ export const routes: Routes = [
       { path: 'pagamentos', redirectTo: 'cobrancas/pagamentos' },
       { path: 'empresas', redirectTo: 'estacionamentos' },
       { path: 'mapa-vagas', redirectTo: 'estacionamentos' },
-      { path: 'seguranca', redirectTo: 'configuracoes' },
+      { path: 'seguranca', redirectTo: 'configuracoes/seguranca' },
       { path: 'atendimento/configuracao', redirectTo: 'configuracoes/whatsapp' },
       {
         path: '**',

@@ -163,7 +163,8 @@ public class AuthService {
         }
         Long userId = principal != null ? principal.userId() : fromCookie.orElse(null);
         if (userId != null) {
-            audit.sucesso(TipoEvento.LOGOUT, userId, principal != null ? principal.tenantId() : null, null);
+            audit.sucesso(TipoEvento.LOGOUT, userId, principal != null ? principal.tenantId()
+                    : usuarios.findById(userId).map(Usuario::getTenantId).orElse(null), null);
         }
     }
 

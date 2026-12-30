@@ -17,7 +17,7 @@
         <dt>CPF/CNPJ</dt>
         <dd>{{ formatar(m.documento) }}</dd>
         <dt>Estacionamento</dt>
-        <dd>{{ nomeEmpresa(m.empresaId) }}</dd>
+        <dd>{{ m.empresaNome ?? '—' }}</dd>
         <dt>Referente a</dt>
         <dd>{{ nomeDoMes(m.competencia) }}</dd>
         <dt>Vencimento</dt>

@@ -26,6 +26,9 @@ describe('Clientes', () => {
     primeiro.flush(resposta);
     fixture.detectChanges();
     expect(el.textContent).toContain('1 – 20 de 45');
+    // Paginacao no pe da tela (styles.scss): so funciona com esta estrutura.
+    expect(el.classList).toContain('pp-tela-lista');
+    expect(el.querySelector(':scope > .pp-lista > mat-paginator')).toBeTruthy();
 
     el.querySelector<HTMLButtonElement>('[aria-label="Próxima página"]')!.click();
     const segundo = pedido();

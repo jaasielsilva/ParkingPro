@@ -39,15 +39,16 @@ public interface PagamentoRepository extends TenantScopedRepository<Pagamento> {
             + "and p.mensalidadeId in (select m.id from Mensalidade m where m.competencia = :competencia)")
     List<Pagamento> confirmadosDaCompetencia(@Param("competencia") LocalDate competencia);
 
-    boolean existsByChaveExterna(String chaveExterna);
-
     /** Entrada ja registrada a mao com o mesmo valor em data proxima: sinal de que a planilha traz o mesmo dinheiro. */
     boolean existsByClienteIdAndValorAndOrigemAndStatusAndPagoEmBetween(Long clienteId, BigDecimal valor,
             OrigemPagamento origem, StatusPagamento status, Instant de, Instant ate);
 
     List<Pagamento> findByPagoEmGreaterThanEqualAndPagoEmLessThanOrderByPagoEmAscIdAsc(Instant de, Instant ate);
 
-    boolean existsByDocumentoInformadoAndValorAndPagoEm(String documento, BigDecimal valor, Instant pagoEm);
+    long countByDocumentoInformadoAndValorAndPagoEm(String documento, BigDecimal valor, Instant pagoEm);
+
+    long countByDocumentoInformadoAndValorAndPagoEmAndStatus(String documento, BigDecimal valor, Instant pagoEm,
+                                                             StatusPagamento status);
 
     @Query("select coalesce(sum(p.valor), 0) from Pagamento p "
             + "where p.status = com.jaasielsilva.parkingpro.pagamento.StatusPagamento.CONFIRMADO and p.pagoEm >= :de and p.pagoEm < :ate")

@@ -1,5 +1,7 @@
 package com.jaasielsilva.parkingpro.demo;
 
+import com.jaasielsilva.parkingpro.audit.AuditService;
+import com.jaasielsilva.parkingpro.audit.TipoEvento;
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
 import com.jaasielsilva.parkingpro.empresa.Empresa;
@@ -63,14 +65,16 @@ public class DemoDataController {
     private final VagaRepository vagas;
     private final MensalidadeRepository mensalidades;
     private final PagamentoRepository pagamentos;
+    private final AuditService audit;
 
     public DemoDataController(EmpresaRepository empresas, ClienteRepository clientes, VagaRepository vagas,
-                              MensalidadeRepository mensalidades, PagamentoRepository pagamentos) {
+                              MensalidadeRepository mensalidades, PagamentoRepository pagamentos, AuditService audit) {
         this.empresas = empresas;
         this.clientes = clientes;
         this.vagas = vagas;
         this.mensalidades = mensalidades;
         this.pagamentos = pagamentos;
+        this.audit = audit;
     }
 
     @PostMapping
@@ -117,12 +121,13 @@ public class DemoDataController {
         // Dois pagamentos de planilha que nao bateram: aparecem em "aguardando conferencia".
         pagamentos.save(new Pagamento(new BigDecimal("150.00"), Fuso.inicioDoDia(hoje), OrigemPagamento.PLANILHA,
                 StatusPagamento.EM_CONFERENCIA, Documento.cpfFicticio(987_654_321L), "Documento nao cadastrado", user.userId()));
-        Cliente devedor = clientes.findByDocumento(Documento.cpfFicticio(100_000_000L + 14 * 7_919L)).orElseThrow();
+        Cliente devedor = clientes.findByDocumentoAndExcluidoEmIsNull(Documento.cpfFicticio(100_000_000L + 14 * 7_919L)).orElseThrow();
         Pagamento diferente = new Pagamento(new BigDecimal("175.50"), Fuso.inicioDoDia(hoje), OrigemPagamento.PLANILHA,
                 StatusPagamento.EM_CONFERENCIA, devedor.getDocumento(), "Sem mensalidade em aberto no valor de R$ 175.50",
                 user.userId());
         diferente.vincular(devedor.getEmpresaId(), devedor.getId(), null);
         pagamentos.save(diferente);
+        audit.sucesso(TipoEvento.DADOS_DEMONSTRACAO_CRIADOS, user.userId(), user.tenantId(), "clientes=" + totalClientes);
         return Map.of("empresas", PERFIS.size(), "vagas", 200, "clientes", totalClientes);
     }
 }

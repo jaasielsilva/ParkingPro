@@ -180,6 +180,50 @@ class CobrancasIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void pixIguaisEntramOsDoisERejeitadoPodeSerReimportado() throws Exception {
+        Conta a = new Conta();
+        Conta b = new Conta();
+        a.cobrar("2020-08");
+        a.cobrar("2020-09");
+        String linha = CPF + ";150,00;10/08/2020";
+        String dois = json.writeValueAsString(Map.of("csv", linha + "\n" + linha));
+
+        // O primeiro da baixa; o segundo igual entra, mas espera alguem conferir.
+        chamar(post("/api/v1/pagamentos/conciliacao"), a.admin, dois).andExpect(jsonPath("$.baixados").value(1))
+                .andExpect(jsonPath("$.emConferencia").value(1)).andExpect(jsonPath("$.duplicados").value(0));
+        chamar(post("/api/v1/pagamentos/conciliacao"), a.admin, dois).andExpect(jsonPath("$.duplicados").value(2));
+        // O que a outra conta importou nao conta como repeticao.
+        chamar(post("/api/v1/pagamentos/conciliacao"), b.admin, dois).andExpect(jsonPath("$.duplicados").value(0));
+
+        long segundo = corpo(chamar(get("/api/v1/pagamentos?status=EM_CONFERENCIA"), a.admin, null))
+                .path("content").get(0).path("id").asLong();
+        chamar(post("/api/v1/pagamentos/" + segundo + "/rejeitar"), a.admin, "{\"motivo\":\"engano\"}").andExpect(status().isOk());
+        chamar(post("/api/v1/pagamentos/conciliacao"), a.admin, dois).andExpect(jsonPath("$.duplicados").value(1))
+                .andExpect(jsonPath("$.baixados").value(0)).andExpect(jsonPath("$.emConferencia").value(1));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mensalidade WHERE tenant_id = ? AND status = 'PAGA'",
+                Integer.class, a.tenant)).isEqualTo(1);
+    }
+
+    @Test
+    void mesmaPlanilhaEnviadaDuasVezesAoMesmoTempoNaoDuplica() throws Exception {
+        Conta a = new Conta();
+        String csv = json.writeValueAsString(Map.of("csv", CPF + ";77,00;10/10/2020"));
+        CyclicBarrier juntos = new CyclicBarrier(2);
+        Callable<Integer> envio = () -> {
+            juntos.await();
+            return chamar(post("/api/v1/pagamentos/conciliacao"), a.admin, csv).andReturn().getResponse().getStatus();
+        };
+        List<Integer> status = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            for (var f : pool.invokeAll(List.of(envio, envio))) {
+                status.add(f.get());
+            }
+        }
+        assertThat(status).contains(200).allMatch(s -> s == 200 || s == 409);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pagamento WHERE tenant_id = ?", Integer.class, a.tenant)).isEqualTo(1);
+    }
+
+    @Test
     void bancoRecusaSegundoPagamentoConfirmadoDaMesmaCobrancaEChaveRepetida() throws Exception {
         Conta a = new Conta();
         long m = a.cobrar("2020-06");
