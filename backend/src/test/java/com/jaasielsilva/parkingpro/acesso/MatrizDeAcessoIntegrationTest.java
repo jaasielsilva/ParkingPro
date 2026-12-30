@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.acesso;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.IntegrationTestBase;
 import com.jaasielsilva.parkingpro.acesso.MatrizDeAcesso.Excecao;
 import com.jaasielsilva.parkingpro.acesso.MatrizDeAcesso.Linha;
@@ -13,7 +13,7 @@ import com.jaasielsilva.parkingpro.user.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -78,7 +78,7 @@ class MatrizDeAcessoIntegrationTest extends IntegrationTestBase {
         usuarios.save(u);
         return json.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("email", email, "senha", SENHA)))).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString()).path("accessToken").asText();
+                .andReturn().getResponse().getContentAsString()).path("accessToken").asString();
     }
 
     private String token(Papel papel) throws Exception {

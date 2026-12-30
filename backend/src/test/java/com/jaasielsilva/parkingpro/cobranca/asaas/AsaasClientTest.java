@@ -106,6 +106,20 @@ class AsaasClientTest {
     }
 
     @Test
+    void campoComTipoInesperadoEIgnoradoSemLancar() {
+        responder("/payments/p", HttpStatus.OK, "{\"id\":\"p\",\"status\":{\"x\":1},\"value\":\"150\",\"billingType\":[1],"
+                + "\"deleted\":\"talvez\",\"paymentDate\":{},\"refunds\":[{\"status\":{\"x\":1}},\"texto\"]}");
+        var d = client.cobranca(ACESSO, "p");
+        assertThat(d.id()).isEqualTo("p");
+        assertThat(d.status()).isEmpty();
+        assertThat(d.forma()).isNull();
+        assertThat(d.valor()).isNull();
+        assertThat(d.pagaEm()).isNull();
+        assertThat(d.excluida()).isFalse();
+        assertThat(d.estornoEmAndamento()).isFalse();
+    }
+
+    @Test
     void clienteJaExistenteEReaproveitado() {
         servidor.expect(requestTo(TESTE + "/customers?externalReference=c-1&limit=1")).andRespond(withSuccess(
                 "{\"data\":[{\"id\":\"cus_9\",\"externalReference\":\"c-1\"}]}", MediaType.APPLICATION_JSON));

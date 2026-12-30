@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.atendimento.canal;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.jaasielsilva.parkingpro.atendimento.Telefone;
 import org.springframework.stereotype.Component;
 
@@ -45,26 +45,26 @@ public class WahaCanal implements CanalWhatsApp {
 
     @Override
     public List<MensagemRecebida> interpretar(JsonNode corpo) {
-        if (!"message".equals(corpo.path("event").asText())) {
+        if (!"message".equals(corpo.path("event").asString(""))) {
             return List.of();
         }
         JsonNode p = corpo.path("payload");
         if (p.path("fromMe").asBoolean(false)) {
             return List.of();
         }
-        String texto = p.path("body").asText("");
+        String texto = p.path("body").asString("");
         if (texto.isBlank()) {
             return List.of(); // midia sem texto (tratada na fase 2)
         }
-        String telefone = Telefone.deChatId(p.path("from").asText(""));
+        String telefone = Telefone.deChatId(p.path("from").asString(""));
         if (telefone == null) {
             return List.of(); // grupo, status ou id opaco (@lid) que este canal nao traduz
         }
-        String externalId = p.path("id").asText(null);
+        String externalId = p.path("id").asString(null);
         if (externalId != null && externalId.length() > ID_MAX) {
             externalId = externalId.substring(0, ID_MAX);
         }
-        String nome = p.path("_data").path("notifyName").asText(null);
+        String nome = p.path("_data").path("notifyName").asString(null);
         return List.of(new MensagemRecebida(telefone, nome, texto, externalId));
     }
 }

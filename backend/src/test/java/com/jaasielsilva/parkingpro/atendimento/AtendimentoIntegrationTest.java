@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro.atendimento;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.IntegrationTestBase;
 import com.jaasielsilva.parkingpro.atendimento.canal.MetaClient;
 import com.jaasielsilva.parkingpro.atendimento.canal.WahaClient;
@@ -14,11 +14,12 @@ import com.jaasielsilva.parkingpro.tenant.TenantContext;
 import com.jaasielsilva.parkingpro.user.Papel;
 import com.jaasielsilva.parkingpro.user.Usuario;
 import com.jaasielsilva.parkingpro.user.UsuarioRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,6 +32,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
@@ -68,6 +70,7 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
     @Autowired PasswordEncoder encoder;
     @Autowired EmpresaRepository empresas;
     @Autowired ClienteRepository clientes;
+    @Autowired FilaEnvio fila;
     @MockitoBean AccountMailer mailer;
     @MockitoBean WahaClient waha;
     @MockitoBean MetaClient meta;
@@ -82,6 +85,23 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
         when(waha.enviarTexto(any(), any(), any())).thenReturn(true);
         when(meta.disponivel()).thenReturn(true);
         when(meta.enviarTexto(any(), any(), any())).thenReturn(true);
+    }
+
+    /**
+     * O envio roda em outra thread. Se ela usar o simulador enquanto o proximo teste o configura, o Mockito perde a configuracao:
+     * por isso a fila esvazia antes de o teste terminar.
+     */
+    @AfterEach
+    void esperarAFila() throws Exception {
+        fila.processar(Instant.now());
+        for (int i = 0; i < 200 && emEnvio() > 0; i++) {
+            Thread.sleep(50);
+        }
+        assertThat(emEnvio()).as("mensagens ainda em envio").isZero();
+    }
+
+    private int emEnvio() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM atendimento_envio WHERE status = 'ENVIANDO'", Integer.class);
     }
 
     // ---------- helpers ----------
@@ -103,7 +123,7 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
         String corpo = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", email, "senha", SENHA))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return json.readTree(corpo).path("accessToken").asText();
+        return json.readTree(corpo).path("accessToken").asString();
     }
 
     private ResultActions configurar(Conta c, String canal, String instancia, boolean ativo, String numerosTeste) throws Exception {
@@ -118,7 +138,7 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
     private String gerarToken(Conta c) throws Exception {
         String corpo = mvc.perform(post("/api/v1/atendimento/config/token").header("Authorization", "Bearer " + c.token()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return json.readTree(corpo).path("token").asText();
+        return json.readTree(corpo).path("token").asString();
     }
 
     /** Escritorio com WAHA ativo e token do webhook ja gerado. */
@@ -197,8 +217,8 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
 
         JsonNode lista = pedidos(a);
         assertThat(lista.path("total").asInt()).isEqualTo(1);
-        assertThat(lista.path("itens").get(0).path("motivo").asText()).isEqualTo("Preciso de ajuda com a minha vaga");
-        assertThat(lista.path("itens").get(0).path("status").asText()).isEqualTo("NOVO");
+        assertThat(lista.path("itens").get(0).path("motivo").asString()).isEqualTo("Preciso de ajuda com a minha vaga");
+        assertThat(lista.path("itens").get(0).path("status").asString()).isEqualTo("NOVO");
 
         // O provedor reenvia o webhook: nada e processado duas vezes.
         wahaMensagem(tokenA, "m3", TEL, "Preciso de ajuda com a minha vaga").andExpect(status().isOk());
@@ -223,7 +243,7 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
 
         mvc.perform(patch("/api/v1/atendimento/pedidos/" + id).header("Authorization", "Bearer " + b.token())
                 .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isNotFound());
-        assertThat(pedidos(a).path("itens").get(0).path("status").asText()).isEqualTo("NOVO");
+        assertThat(pedidos(a).path("itens").get(0).path("status").asString()).isEqualTo("NOVO");
 
         mvc.perform(patch("/api/v1/atendimento/pedidos/" + id).header("Authorization", "Bearer " + a.token())
                         .contentType(MediaType.APPLICATION_JSON).content(corpo))
@@ -338,6 +358,12 @@ class AtendimentoIntegrationTest extends IntegrationTestBase {
         String desconhecido = corpoMeta("555555555", TEL, "wamid.2", "oi");
         metaMensagem(desconhecido, assinar(desconhecido, SEGREDO_META)).andExpect(status().isOk());
         assertThat(mensagens(a, "ENTRADA")).isEqualTo(1);
+    }
+
+    @Test
+    void corpoQueNaoEJsonRecebe400ENao500() throws Exception {
+        String corpo = "{isto nao e json";
+        metaMensagem(corpo, assinar(corpo, "segredo-de-teste")).andExpect(status().isBadRequest());
     }
 
     @Test

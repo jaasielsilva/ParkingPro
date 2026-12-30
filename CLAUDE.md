@@ -8,7 +8,7 @@ Estado completo da aplicação: `docs/ESTADO-ATUAL.md`.
 - **O que é / para quem:** gestores com vários estacionamentos que recebem mensalidades. Importa a planilha de pagamentos (CSV), reconhece o cliente pelo CPF/CNPJ e dá baixa automática; o que não bate fica em conferência. Só entradas (saídas fora do escopo). Detalhes em `docs/product/PRD.md`.
 
 ## Stack
-- Backend: Java 21 · Spring Boot 3.5 · Maven · SQL Server · Spring Data JPA/Hibernate · Spring Security + JWT
+- Backend: Java 21 · Spring Boot 4.2 (Framework 7, Security 7, Hibernate 7, Jackson 3) · Maven · SQL Server · Spring Data JPA/Hibernate · Spring Security + JWT
 - Frontend: Angular 22 (standalone, signals, TS estrito) · Angular Material 3 · Vitest
 - Infra: Docker Compose · nginx · GitHub Actions · Trivy
 
@@ -70,7 +70,7 @@ cd frontend && npx ng test --watch=false && npx ng build
 - Não reative a otimização `inlineCritical` do build: ela injeta script inline e quebra a CSP do nginx.
 
 ## Ambiente e armadilhas conhecidas
-- Docker 29+: o Testcontainers precisa de `docker.api.version` (já fixado no `pom.xml`).
+- Jackson 3: use `tools.jackson.*` (só as anotações continuam em `com.fasterxml.jackson.annotation`). Os erros são `JacksonException`, não `IOException`, e `asString()` lança exceção se o campo for objeto ou lista: em entrada externa use `asString("")`.
 - Git Bash no Windows converte caminhos `/...` em argumentos: use `MSYS_NO_PATHCONV=1` ao chamar `docker run`/`docker exec` com caminhos Linux.
 - Teste falha com `Unable to establish loopback connection` (Windows): o Java não abre socket local na pasta temporária. Rode com `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<pasta curta, ex.: backend/target>`.
 - Com o Docker fora do ar, os testes de integração são pulados e o Maven dá sucesso: confira `Skipped: 0`.

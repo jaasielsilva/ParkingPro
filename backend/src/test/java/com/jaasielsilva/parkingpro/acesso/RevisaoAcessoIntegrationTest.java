@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro.acesso;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.IntegrationTestBase;
 import com.jaasielsilva.parkingpro.tenant.Tenant;
 import com.jaasielsilva.parkingpro.tenant.TenantRepository;
@@ -10,7 +10,7 @@ import com.jaasielsilva.parkingpro.user.Usuario;
 import com.jaasielsilva.parkingpro.user.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
@@ -73,7 +73,7 @@ class RevisaoAcessoIntegrationTest extends IntegrationTestBase {
             usuarios.save(u);
             return new Pessoa(u.getId(), corpo(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsString(Map.of("email", email, "senha", SENHA)))).andExpect(status().isOk()))
-                    .path("accessToken").asText());
+                    .path("accessToken").asString());
         }
 
         long abrir() throws Exception {
@@ -117,11 +117,11 @@ class RevisaoAcessoIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.revisao.pendentes").value(2))).path("itens");
 
         assertThat(itens).hasSize(2);
-        assertThat(itens.get(0).path("papel").asText()).isEqualTo("ADMIN");
+        assertThat(itens.get(0).path("papel").asString()).isEqualTo("ADMIN");
         assertThat(itens.get(0).path("proprio").asBoolean()).isTrue();
         assertThat(itens.get(1).path("ativo").asBoolean()).isFalse();
         assertThat(itens.get(1).path("mfaAtivo").asBoolean()).isTrue();
-        assertThat(Instant.parse(itens.get(1).path("ultimoAcesso").asText())).isCloseTo(Instant.now(), within(Duration.ofMinutes(5)));
+        assertThat(Instant.parse(itens.get(1).path("ultimoAcesso").asString())).isCloseTo(Instant.now(), within(Duration.ofMinutes(5)));
         assertThat(a.eventos("REVISAO_ACESSO_ABERTA")).singleElement().asString().endsWith("pessoas=2");
         // Uma por vez, tambem no banco.
         chamar(post(ROTA), a.admin, null).andExpect(status().isConflict());
@@ -140,7 +140,7 @@ class RevisaoAcessoIntegrationTest extends IntegrationTestBase {
 
         JsonNode itens = corpo(chamar(post(ROTA), a.admin, null)).path("itens");
 
-        assertThat(Instant.parse(itens.get(1).path("ultimoAcesso").asText()))
+        assertThat(Instant.parse(itens.get(1).path("ultimoAcesso").asString()))
                 .isCloseTo(Instant.now().minus(Duration.ofDays(10)), within(Duration.ofMinutes(5)));
         assertThat(itens.get(2).path("usuarioId").asLong()).isEqualTo(nunca.getId());
         assertThat(itens.get(2).path("ultimoAcesso").isNull()).isTrue();
@@ -182,7 +182,7 @@ class RevisaoAcessoIntegrationTest extends IntegrationTestBase {
         assertThat(concluida.path("papeisAlterados").asInt()).isEqualTo(1);
         assertThat(concluida.path("acessosRemovidos").asInt()).isEqualTo(1);
         assertThat(concluida.path("semSegundoRevisor").asInt()).isZero();
-        assertThat(Instant.parse(concluida.path("proximaEm").asText()))
+        assertThat(Instant.parse(concluida.path("proximaEm").asString()))
                 .isCloseTo(Instant.now().plus(Duration.ofDays(90)), within(Duration.ofMinutes(5)));
 
         a.decidir(r, outroAdmin, REMOVER, a.admin).andExpect(status().isConflict());
@@ -232,7 +232,7 @@ class RevisaoAcessoIntegrationTest extends IntegrationTestBase {
         // Mudou antes da decisao: recusa e atualiza a fotografia.
         chamar(put(equipe), a.admin, "{\"papel\":\"FINANCEIRO\",\"ativo\":true}").andExpect(status().isOk());
         a.decidir(r, beto, MANTER, a.admin).andExpect(status().isConflict());
-        assertThat(corpo(chamar(get(ROTA + "/" + r), a.admin, null)).path("itens").get(1).path("papel").asText()).isEqualTo("FINANCEIRO");
+        assertThat(corpo(chamar(get(ROTA + "/" + r), a.admin, null)).path("itens").get(1).path("papel").asString()).isEqualTo("FINANCEIRO");
         a.decidir(r, beto, MANTER, a.admin).andExpect(status().isOk());
         a.decidir(r, a.admin, MANTER, a.admin).andExpect(status().isOk());
 

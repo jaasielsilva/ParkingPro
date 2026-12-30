@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro.cobranca;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.IntegrationTestBase;
 import com.jaasielsilva.parkingpro.mail.AccountMailer;
 import com.jaasielsilva.parkingpro.shared.Documento;
@@ -13,7 +13,7 @@ import com.jaasielsilva.parkingpro.user.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
@@ -115,7 +115,7 @@ class CobrancasIntegrationTest extends IntegrationTestBase {
     private String login(String email, String senha) throws Exception {
         return corpo(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("email", email, "senha", senha)))).andExpect(status().isOk()))
-                .path("accessToken").asText();
+                .path("accessToken").asString();
     }
 
     private ResultActions chamar(MockHttpServletRequestBuilder req, String token, String corpo) throws Exception {

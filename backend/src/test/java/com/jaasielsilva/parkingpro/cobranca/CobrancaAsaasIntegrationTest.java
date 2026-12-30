@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro.cobranca;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.jaasielsilva.parkingpro.ApiIntegrationTestBase;
 import com.jaasielsilva.parkingpro.auth.mfa.SecretCipher;
 import com.jaasielsilva.parkingpro.auth.mfa.TotpService;
@@ -77,8 +77,8 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
             chamar(post("/api/v1/cobrancas/mensalidade/" + mensalidade), conta.admin, null).andExpect(status().isCreated());
             worker.rodar();
             JsonNode c = cobranca();
-            assertThat(c.path("status").asText()).isEqualTo("ABERTA");
-            return c.path("numeroNoAsaas").asText();
+            assertThat(c.path("status").asString()).isEqualTo("ABERTA");
+            return c.path("numeroNoAsaas").asString();
         }
 
         JsonNode cobranca() throws Exception {
@@ -86,7 +86,7 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         }
 
         String situacaoDaMensalidade() throws Exception {
-            return corpo(chamar(get("/api/v1/mensalidades/" + mensalidade), conta.admin, null)).path("status").asText();
+            return corpo(chamar(get("/api/v1/mensalidades/" + mensalidade), conta.admin, null)).path("status").asString();
         }
 
         List<String> pagamentos() {
@@ -127,8 +127,8 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
     private String token(Cena s) {
         String codigo = jdbc.queryForObject("SELECT codigo FROM conta_recebimento WHERE tenant_id = ? AND situacao <> 'DESCONECTADA'",
                 String.class, s.conta.tenant);
-        return ASAAS.webhooks.values().stream().filter(w -> w.path("url").asText().endsWith(codigo)).findFirst().orElseThrow()
-                .path("authToken").asText();
+        return ASAAS.webhooks.values().stream().filter(w -> w.path("url").asString().endsWith(codigo)).findFirst().orElseThrow()
+                .path("authToken").asString();
     }
 
     private ResultActions aviso(Cena s, String evento, String tipo, String asaasId) throws Exception {
@@ -203,14 +203,14 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         chamar(post("/api/v1/cobrancas/mensalidade/" + s.mensalidade), s.conta.admin, null).andExpect(status().isCreated());
         worker.rodar();
         worker.rodar();
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("PENDENTE");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("PENDENTE");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notificacao WHERE tenant_id = ? AND titulo LIKE '%recusou a chave%'",
                 Integer.class, s.conta.tenant)).isEqualTo(1);
         // Chave nova: a cobranca parada sai sozinha, mesmo com o horario arredondado um pouco para a frente.
         conectar(s.conta, s.chave.substring(0, s.chave.length() - 1) + "2").andExpect(status().isOk());
         jdbc.update("UPDATE cobranca SET proxima_tentativa_em = DATEADD(MILLISECOND, 500, SYSUTCDATETIME()) WHERE tenant_id = ?", s.conta.tenant);
         worker.rodar();
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("ABERTA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("ABERTA");
     }
 
     @Test
@@ -230,8 +230,8 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
     void mensalidadeVencidaSaiNaHoraComVencimentoHoje() throws Exception {
         Cena s = new Cena(YearMonth.from(Fuso.hoje()).minusMonths(1).toString());
         ObjectNode c = ASAAS.cobrancas.get(s.emitida());
-        assertThat(c.path("dueDate").asText()).isEqualTo(Fuso.hoje().toString());
-        assertThat(s.cobranca().path("vencimento").asText()).isEqualTo(Fuso.hoje().toString());
+        assertThat(c.path("dueDate").asString()).isEqualTo(Fuso.hoje().toString());
+        assertThat(s.cobranca().path("vencimento").asString()).isEqualTo(Fuso.hoje().toString());
         // A mensalidade continua com o vencimento combinado.
         assertThat(corpo(chamar(get("/api/v1/mensalidades/" + s.mensalidade), s.conta.admin, null)).path("vencida").asBoolean()).isTrue();
     }
@@ -239,7 +239,7 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void noAmbienteDeTestesNenhumDadoRealDoClienteSai() throws Exception {
         Cena s = new Cena();
-        String cliente = ASAAS.cobrancas.get(s.emitida()).path("customer").asText();
+        String cliente = ASAAS.cobrancas.get(s.emitida()).path("customer").asString();
         String enviado = ASAAS.clientes.get(cliente).toString();
         assertThat(enviado).doesNotContain("Maria").doesNotContain(CPF).doesNotContain("maria@teste.com").contains("Cliente de teste");
         assertThat(ASAAS.clientes.get(cliente).path("notificationDisabled").asBoolean()).isTrue();
@@ -262,12 +262,12 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         }
         ASAAS.perderResposta = true;
         worker.rodar();
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("PENDENTE");
-        assertThat(s.cobranca().path("erro").asText()).contains("não respondeu");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("PENDENTE");
+        assertThat(s.cobranca().path("erro").asString()).contains("não respondeu");
         ASAAS.perderResposta = false;
         jdbc.update("UPDATE cobranca SET proxima_tentativa_em = SYSUTCDATETIME() WHERE tenant_id = ?", s.conta.tenant);
         worker.rodar();
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("ABERTA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("ABERTA");
         assertThat(ASAAS.criadas.get() - antes).isEqualTo(1);
     }
 
@@ -279,13 +279,13 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         ASAAS.recusar = "O valor mínimo é R$ 5,00.";
         chamar(post("/api/v1/cobrancas/emitir?mes=" + MES), s.conta.admin, null).andExpect(jsonPath("$.emitidas").value(1));
         worker.rodar();
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("ERRO");
-        assertThat(s.cobranca().path("erro").asText()).isEqualTo("O valor mínimo é R$ 5,00.");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("ERRO");
+        assertThat(s.cobranca().path("erro").asString()).isEqualTo("O valor mínimo é R$ 5,00.");
         chamar(post("/api/v1/cobrancas/emitir?mes=" + MES), s.conta.admin, null).andExpect(jsonPath("$.emitidas").value(0));
         ASAAS.recusar = null;
         chamar(post("/api/v1/cobrancas/" + s.cobranca().path("id").asLong() + "/tentar-de-novo"), s.conta.admin, null).andExpect(status().isOk());
         worker.rodar();
-        assertThat(s.cobranca().path("link").asText()).startsWith("https://sandbox.asaas.com/");
+        assertThat(s.cobranca().path("link").asString()).startsWith("https://sandbox.asaas.com/");
         chamar(get("/api/v1/cobrancas/" + s.cobranca().path("id").asLong() + "/pix"), s.conta.pessoa(Papel.FINANCEIRO), null)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.codigo").value("000201pix"));
     }
@@ -310,6 +310,20 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         b.avisar("PAYMENT_RECEIVED", id);
         assertThat(a.situacaoDaMensalidade()).isEqualTo("ABERTA");
         assertThat(b.pagamentos()).isEmpty();
+    }
+
+    @Test
+    void avisoComCorpoQueNaoEJsonRecebe400ECampoDeTipoInesperadoEIgnorado() throws Exception {
+        Cena s = new Cena();
+        s.emitida();
+        String token = token(s);
+        String codigo = jdbc.queryForObject("SELECT codigo FROM conta_recebimento WHERE tenant_id = ?", String.class, s.conta.tenant);
+        String rota = "/api/v1/cobrancas/webhook/asaas/" + codigo;
+        mvc.perform(post(rota).header("asaas-access-token", token).contentType(MediaType.APPLICATION_JSON).content("{nao e json"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(rota).header("asaas-access-token", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":{\"x\":1},\"event\":[1],\"payment\":\"pay_1\"}")).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM cobranca_evento WHERE tenant_id = ?", Integer.class, s.conta.tenant)).isZero();
     }
 
     @Test
@@ -407,10 +421,10 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         Cena s = new Cena();
         String id = s.emitida();
         chamar(post("/api/v1/pagamentos/baixa"), s.conta.admin, "{\"mensalidadeId\":" + s.mensalidade + "}").andExpect(status().isCreated());
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("ENCERRANDO");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("ENCERRANDO");
         worker.rodar();
-        assertThat(ASAAS.cobrancas.get(id).path("status").asText()).isEqualTo("RECEIVED_IN_CASH");
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("RECEBIDA_FORA");
+        assertThat(ASAAS.cobrancas.get(id).path("status").asString()).isEqualTo("RECEIVED_IN_CASH");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("RECEBIDA_FORA");
         s.avisar("PAYMENT_RECEIVED", id);
         assertThat(s.pagamentos()).containsExactly("MANUAL CONFIRMADO");
     }
@@ -423,7 +437,7 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         ASAAS.situacao(id, "RECEIVED", "PIX");
         chamar(post("/api/v1/pagamentos/baixa"), s.conta.admin, "{\"mensalidadeId\":" + s.mensalidade + "}").andExpect(status().isCreated());
         worker.rodar();
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("RECEBIDA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("RECEBIDA");
         assertThat(s.pagamentos()).containsExactly("MANUAL CONFIRMADO", "ASAAS EM_CONFERENCIA");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notificacao WHERE tenant_id = ? AND mensagem LIKE '%em dobro%'",
                 Integer.class, s.conta.tenant)).isEqualTo(1);
@@ -440,14 +454,14 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         chamar(post("/api/v1/mensalidades/" + s.mensalidade + "/cancelar"), s.conta.admin, "{\"motivo\":\"saiu\"}").andExpect(status().isOk());
         worker.rodar();
         assertThat(ASAAS.cobrancas.get(id).path("deleted").asBoolean()).isTrue();
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("CANCELADA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("CANCELADA");
 
         Cena t = new Cena();
         int antes = ASAAS.criadas.get();
         chamar(post("/api/v1/cobrancas/mensalidade/" + t.mensalidade), t.conta.admin, null).andExpect(status().isCreated());
         chamar(post("/api/v1/mensalidades/" + t.mensalidade + "/cancelar"), t.conta.admin, "{\"motivo\":\"saiu\"}").andExpect(status().isOk());
         worker.rodar();
-        assertThat(t.cobranca().path("status").asText()).isEqualTo("CANCELADA");
+        assertThat(t.cobranca().path("status").asString()).isEqualTo("CANCELADA");
         assertThat(ASAAS.criadas.get()).isEqualTo(antes);
     }
 
@@ -463,12 +477,12 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         s.estornar(s.conta.pessoa(Papel.FINANCEIRO)).andExpect(status().isForbidden());
         chamar(post(rota), s.conta.admin, "{\"motivo\":\"\",\"codigo\":\"1\"}").andExpect(status().isBadRequest());
         chamar(post(rota), s.conta.admin, "{\"motivo\":\"x\",\"codigo\":\"000000\"}").andExpect(status().isBadRequest());
-        assertThat(ASAAS.cobrancas.get(id).path("status").asText()).isEqualTo("RECEIVED");
+        assertThat(ASAAS.cobrancas.get(id).path("status").asString()).isEqualTo("RECEIVED");
 
         s.estornar(s.conta.admin).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ESTORNANDO"));
         s.estornar(s.conta.admin).andExpect(status().isConflict());
         s.avisar("PAYMENT_REFUNDED", id);
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("ESTORNADA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("ESTORNADA");
         assertThat(s.situacaoDaMensalidade()).isEqualTo("ABERTA");
         assertThat(s.resumo("recebido")).isZero();
         assertThat(s.pagamentos()).containsExactly("ASAAS ESTORNADO");
@@ -484,7 +498,7 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         s.avisar("PAYMENT_RECEIVED", id);
         ASAAS.recusar = "Saldo insuficiente para o estorno.";
         s.estornar(s.conta.admin).andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("Saldo insuficiente para o estorno."));
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("RECEBIDA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("RECEBIDA");
         ASAAS.recusar = null;
         // No ambiente de testes nao vai contato real: quem testa preenche o cliente de teste no painel do Asaas.
         s.estornar(s.conta.admin).andExpect(status().isConflict()).andExpect(jsonPath("$.message", containsString("celular válido")));
@@ -495,11 +509,11 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         s.estornar(s.conta.admin).andExpect(status().isOk()).andExpect(jsonPath("$.linkEstorno").value("https://sandbox.asaas.com/estorno/1"));
         // Enquanto o pagador nao informa a conta dele, nada muda.
         s.avisar("PAYMENT_UPDATED", id);
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("ESTORNANDO");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("ESTORNANDO");
         assertThat(s.situacaoDaMensalidade()).isEqualTo("PAGA");
         ASAAS.cobrancas.get(id).putArray("refunds");
         s.avisar("PAYMENT_REFUND_DENIED", id);
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("RECEBIDA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("RECEBIDA");
     }
 
     @Test
@@ -544,7 +558,7 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         s.avisar("PAYMENT_RECEIVED", id);
         ASAAS.situacao(id, "CHARGEBACK_REQUESTED", null);
         s.avisar("PAYMENT_CHARGEBACK_REQUESTED", id);
-        assertThat(s.cobranca().path("status").asText()).isEqualTo("CONTESTADA");
+        assertThat(s.cobranca().path("status").asString()).isEqualTo("CONTESTADA");
         assertThat(s.pagamentos()).containsExactly("ASAAS CONFIRMADO");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notificacao WHERE tenant_id = ? AND titulo LIKE 'Pagamento contestado%'",
                 Integer.class, s.conta.tenant)).isEqualTo(1);

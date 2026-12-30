@@ -1,7 +1,5 @@
 package com.jaasielsilva.parkingpro.cobranca;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.audit.AuditService;
 import com.jaasielsilva.parkingpro.audit.TipoEvento;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
@@ -14,8 +12,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
@@ -96,14 +96,14 @@ public class AvisoAsaasController {
             if (n != null) {
                 return n;
             }
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             // cai no erro abaixo
         }
         throw BusinessException.badRequest("Corpo invalido");
     }
 
     private static String identificador(JsonNode n, int max) {
-        String v = n.isTextual() ? n.asText() : null;
+        String v = n.isString() ? n.asString() : null;
         return v != null && v.length() <= max && v.matches("[A-Za-z0-9_&:.-]+") ? v : null;
     }
 }

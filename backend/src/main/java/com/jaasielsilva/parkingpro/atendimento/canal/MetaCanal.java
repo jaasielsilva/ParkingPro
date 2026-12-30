@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.atendimento.canal;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -103,33 +103,33 @@ public class MetaCanal implements CanalWhatsApp {
     @Override
     public List<MensagemRecebida> interpretar(JsonNode corpo) {
         List<MensagemRecebida> saida = new ArrayList<>();
-        if (!"whatsapp_business_account".equals(corpo.path("object").asText())) {
+        if (!"whatsapp_business_account".equals(corpo.path("object").asString(""))) {
             return saida;
         }
         for (JsonNode entrada : corpo.path("entry")) {
             for (JsonNode mudanca : entrada.path("changes")) {
-                if (!"messages".equals(mudanca.path("field").asText())) {
+                if (!"messages".equals(mudanca.path("field").asString(""))) {
                     continue;
                 }
                 JsonNode valor = mudanca.path("value");
-                String numero = valor.path("metadata").path("phone_number_id").asText("");
+                String numero = valor.path("metadata").path("phone_number_id").asString("");
                 if (numero.isBlank()) {
                     continue;
                 }
                 Map<String, String> nomes = new HashMap<>();
                 for (JsonNode contato : valor.path("contacts")) {
-                    nomes.put(contato.path("wa_id").asText(""), contato.path("profile").path("name").asText(null));
+                    nomes.put(contato.path("wa_id").asString(""), contato.path("profile").path("name").asString(null));
                 }
                 for (JsonNode m : valor.path("messages")) { // "statuses" (entregue/lido) nao entram aqui
-                    if (m.hasNonNull("group_id") || m.path("from").asText("").contains("@")) {
+                    if (m.hasNonNull("group_id") || m.path("from").asString("").contains("@")) {
                         continue; // grupo: o bot so atende conversa individual
                     }
-                    String de = m.path("from").asText("");
-                    String texto = m.path("text").path("body").asText("");
-                    if (!"text".equals(m.path("type").asText()) || !de.matches("\\d{10,15}") || texto.isBlank()) {
+                    String de = m.path("from").asString("");
+                    String texto = m.path("text").path("body").asString("");
+                    if (!"text".equals(m.path("type").asString("")) || !de.matches("\\d{10,15}") || texto.isBlank()) {
                         continue; // imagem, documento, audio, botao... entram na fase 2
                     }
-                    String id = m.path("id").asText(null);
+                    String id = m.path("id").asString(null);
                     if (id != null && id.length() > ID_MAX) {
                         id = id.substring(0, ID_MAX);
                     }

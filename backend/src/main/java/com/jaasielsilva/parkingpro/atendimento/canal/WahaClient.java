@@ -4,8 +4,8 @@ import com.jaasielsilva.parkingpro.atendimento.Telefone;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -105,9 +105,9 @@ public class WahaClient {
             if (n == null) {
                 throw new Falha("Resposta vazia do WAHA");
             }
-            String id = n.path("me").path("id").asText("");
-            return Optional.of(new Sessao(n.path("status").asText("UNKNOWN"),
-                    id.isBlank() ? null : Telefone.deChatId(id), n.path("name").asText(nome)));
+            String id = n.path("me").path("id").asString("");
+            return Optional.of(new Sessao(n.path("status").asString("UNKNOWN"),
+                    id.isBlank() ? null : Telefone.deChatId(id), n.path("name").asString(nome)));
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();
         } catch (Falha e) {
@@ -131,8 +131,8 @@ public class WahaClient {
             MediaType tipo = r.getHeaders().getContentType();
             if (tipo != null && tipo.isCompatibleWith(MediaType.APPLICATION_JSON)) {
                 JsonNode n = JSON.readTree(corpo);
-                String mime = n.path("mimetype").asText("image/png");
-                String dados = n.path("data").asText("");
+                String mime = n.path("mimetype").asString("image/png");
+                String dados = n.path("data").asString("");
                 return imagemValida(mime) && !dados.isBlank() && dados.length() <= QR_MAX_BYTES
                         ? Optional.of(new Qr(mime, dados)) : Optional.empty();
             }

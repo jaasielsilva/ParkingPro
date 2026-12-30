@@ -10,7 +10,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Component
 public class RequestInfo {
 
-    /** IP do cliente. Com FORWARD_HEADERS_STRATEGY=native o Tomcat ja resolve o X-Forwarded-For de proxies confiaveis. */
+    /** IP do cliente. Com FORWARD_HEADERS_STRATEGY=web-server o Tomcat ja resolve o X-Forwarded-For de proxies confiaveis. */
     public String ip() {
         HttpServletRequest r = current();
         return r == null ? null : r.getRemoteAddr();

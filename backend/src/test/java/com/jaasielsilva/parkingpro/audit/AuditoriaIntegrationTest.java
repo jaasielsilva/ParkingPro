@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.audit;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.jaasielsilva.parkingpro.ApiIntegrationTestBase;
 import com.jaasielsilva.parkingpro.shared.Fuso;
 import com.jaasielsilva.parkingpro.user.Papel;

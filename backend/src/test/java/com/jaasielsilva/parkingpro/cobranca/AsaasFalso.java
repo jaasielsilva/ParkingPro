@@ -1,8 +1,8 @@
 package com.jaasielsilva.parkingpro.cobranca;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -132,7 +132,7 @@ final class AsaasFalso {
                 throw new Recusa(400, recusar);
             }
             ObjectNode c = guardar(cobrancas, "pay_", corpo);
-            c.put("status", "PENDING").put("invoiceUrl", "https://sandbox.asaas.com/i/" + c.path("id").asText());
+            c.put("status", "PENDING").put("invoiceUrl", "https://sandbox.asaas.com/i/" + c.path("id").asString());
             criadas.incrementAndGet();
             if (perderResposta) {
                 throw new Recusa(504, "tempo esgotado");
@@ -141,7 +141,7 @@ final class AsaasFalso {
         }
         ObjectNode c = exigir(cobrancas, p[2]);
         String acao = p.length == 3 ? metodo : p[p.length - 1];
-        boolean paga = !Set.of("PENDING", "OVERDUE").contains(c.path("status").asText());
+        boolean paga = !Set.of("PENDING", "OVERDUE").contains(c.path("status").asString());
         switch (acao) {
             case "DELETE" -> {
                 if (paga) {
@@ -192,7 +192,7 @@ final class AsaasFalso {
 
     private static JsonNode procurar(Map<String, ObjectNode> onde, String query) {
         String ref = URLDecoder.decode(query.replaceAll(".*externalReference=([^&]*).*", "$1"), StandardCharsets.UTF_8);
-        return onde.values().stream().filter(n -> ref.equals(n.path("externalReference").asText())).findFirst()
+        return onde.values().stream().filter(n -> ref.equals(n.path("externalReference").asString())).findFirst()
                 .map(AsaasFalso::lista).orElseGet(() -> lista(null));
     }
 

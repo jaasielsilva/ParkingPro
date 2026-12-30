@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.atendimento.canal.WahaClient;
 import com.jaasielsilva.parkingpro.mail.AccountMailer;
 import com.jaasielsilva.parkingpro.tenant.Tenant;
@@ -10,7 +10,7 @@ import com.jaasielsilva.parkingpro.user.Papel;
 import com.jaasielsilva.parkingpro.user.Usuario;
 import com.jaasielsilva.parkingpro.user.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -65,7 +65,7 @@ public abstract class ApiIntegrationTestBase extends IntegrationTestBase {
             usuarios.save(u);
             return corpo(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsString(Map.of("email", email, "senha", SENHA)))).andExpect(status().isOk()))
-                    .path("accessToken").asText();
+                    .path("accessToken").asString();
         }
 
         public long novaEmpresa(String nome) throws Exception {

@@ -1,8 +1,5 @@
 package com.jaasielsilva.parkingpro.cobranca.asaas;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.cobranca.asaas.AsaasFalha.Tipo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +10,9 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -130,7 +130,7 @@ public class AsaasClient {
     }
 
     private static Webhook webhook(JsonNode n) {
-        return new Webhook(texto(n, "id"), n.path("enabled").asBoolean() && !n.path("interrupted").asBoolean());
+        return new Webhook(texto(n, "id"), n.path("enabled").asBoolean(false) && !n.path("interrupted").asBoolean(false));
     }
 
     // ---------- clientes ----------
@@ -139,7 +139,7 @@ public class AsaasClient {
     public String cliente(Acesso a, String referencia, String nome, String documento) {
         JsonNode achados = chamar(a, HttpMethod.GET, "/customers?externalReference={r}&limit=1", null, referencia).path("data");
         for (JsonNode c : achados) {
-            if (referencia.equals(texto(c, "externalReference")) && !c.path("deleted").asBoolean()) {
+            if (referencia.equals(texto(c, "externalReference")) && !c.path("deleted").asBoolean(false)) {
                 return texto(c, "id");
             }
         }
@@ -211,13 +211,13 @@ public class AsaasClient {
         boolean emAndamento = false;
         boolean recusado = false;
         for (JsonNode e : n.path("refunds")) {
-            String s = e.path("status").asText();
+            String s = e.path("status").asString("");
             emAndamento |= s.equals("PENDING") || s.startsWith("AWAITING_");
             recusado |= s.equals("CANCELLED");
         }
-        return new Dados(texto(n, "id"), texto(n, "externalReference"), n.path("status").asText(""), texto(n, "billingType"), valor(n, "value"),
+        return new Dados(texto(n, "id"), texto(n, "externalReference"), n.path("status").asString(""), texto(n, "billingType"), valor(n, "value"),
                 valor(n, "originalValue"), valor(n, "netValue"), data(n, "clientPaymentDate", "paymentDate", "confirmedDate"),
-                https(texto(n, "invoiceUrl")), n.path("deleted").asBoolean(), emAndamento, recusado && !emAndamento);
+                https(texto(n, "invoiceUrl")), n.path("deleted").asBoolean(false), emAndamento, recusado && !emAndamento);
     }
 
     // ---------- transporte ----------
@@ -248,7 +248,7 @@ public class AsaasClient {
     private static byte[] bytes(Object corpo) {
         try {
             return JSON.writeValueAsBytes(corpo);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Corpo do pedido ao Asaas invalido");
         }
     }
@@ -294,8 +294,9 @@ public class AsaasClient {
         return id;
     }
 
+    /** Sempre com valor padrao: no Jackson 3, sem ele um campo de tipo inesperado lanca excecao. */
     private static String texto(JsonNode n, String campo) {
-        String v = n.path(campo).asText(null);
+        String v = n.path(campo).asString(null);
         return v == null || v.isBlank() || n.path(campo).isNull() ? null : v;
     }
 

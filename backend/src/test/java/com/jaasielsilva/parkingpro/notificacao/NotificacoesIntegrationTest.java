@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro.notificacao;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.IntegrationTestBase;
 import com.jaasielsilva.parkingpro.atendimento.AssistenteService;
 import com.jaasielsilva.parkingpro.shared.Fuso;
@@ -14,7 +14,7 @@ import com.jaasielsilva.parkingpro.user.Usuario;
 import com.jaasielsilva.parkingpro.user.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -81,7 +81,7 @@ class NotificacoesIntegrationTest extends IntegrationTestBase {
             usuarios.save(u);
             String token = corpo(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsString(Map.of("email", email, "senha", SENHA)))).andExpect(status().isOk()))
-                    .path("accessToken").asText();
+                    .path("accessToken").asString();
             return new Pessoa(u.getId(), token);
         }
 
@@ -139,10 +139,10 @@ class NotificacoesIntegrationTest extends IntegrationTestBase {
         a.importar(a.financeiro, "10,00");
 
         JsonNode aviso = avisos(a.admin).get(0);
-        assertThat(aviso.path("titulo").asText()).isEqualTo("1 pagamento para conferir");
-        assertThat(aviso.path("mensagem").asText()).isEqualTo("A importação da planilha deixou pagamentos sem baixa automática.");
-        assertThat(aviso.path("link").asText()).isEqualTo("/cobrancas/pagamentos");
-        assertThat(Instant.parse(aviso.path("criadoEm").asText())).isCloseTo(Instant.now(), within(Duration.ofMinutes(5)));
+        assertThat(aviso.path("titulo").asString()).isEqualTo("1 pagamento para conferir");
+        assertThat(aviso.path("mensagem").asString()).isEqualTo("A importação da planilha deixou pagamentos sem baixa automática.");
+        assertThat(aviso.path("link").asString()).isEqualTo("/cobrancas/pagamentos");
+        assertThat(Instant.parse(aviso.path("criadoEm").asString())).isCloseTo(Instant.now(), within(Duration.ofMinutes(5)));
         assertThat(avisos(outroFinanceiro)).hasSize(1);
         assertThat(avisos(a.financeiro)).isEmpty();
         assertThat(avisos(a.operador)).isEmpty();
@@ -173,7 +173,7 @@ class NotificacoesIntegrationTest extends IntegrationTestBase {
         a.gravar(a.admin, "mais antiga", false, 3, null);
         a.gravar(a.admin, "ontem", false, 1, null);
         long nova = a.gravar(a.admin, "nova", false, 0, null);
-        assertThat(avisos(a.admin).findValuesAsText("titulo")).containsExactly("nova", "ontem", "mais antiga");
+        assertThat(avisos(a.admin).findValuesAsString("titulo")).containsExactly("nova", "ontem", "mais antiga");
 
         for (int i = 0; i < 50; i++) {
             a.gravar(a.admin, "n" + i, false, 0, null);
@@ -217,8 +217,8 @@ class NotificacoesIntegrationTest extends IntegrationTestBase {
         for (Pessoa p : List.of(a.admin, a.financeiro, a.operador)) {
             JsonNode avisos = avisos(p);
             assertThat(avisos).hasSize(1);
-            assertThat(avisos.get(0).path("titulo").asText()).isEqualTo("Novo pedido no atendimento");
-            assertThat(avisos.get(0).path("link").asText()).isEqualTo("/atendimento");
+            assertThat(avisos.get(0).path("titulo").asString()).isEqualTo("Novo pedido no atendimento");
+            assertThat(avisos.get(0).path("link").asString()).isEqualTo("/atendimento");
             assertThat(avisos.toString()).doesNotContain("Joaquim").doesNotContain("97777").doesNotContain("segunda via");
         }
     }
@@ -241,8 +241,8 @@ class NotificacoesIntegrationTest extends IntegrationTestBase {
         for (Pessoa p : List.of(a.admin, a.financeiro)) {
             JsonNode avisos = avisos(p);
             assertThat(avisos).hasSize(1);
-            assertThat(avisos.get(0).path("titulo").asText()).isEqualTo("2 cobranças venceram ontem");
-            assertThat(avisos.get(0).path("link").asText()).isEqualTo("/cobrancas?mes=todos&situacao=VENCIDAS");
+            assertThat(avisos.get(0).path("titulo").asString()).isEqualTo("2 cobranças venceram ontem");
+            assertThat(avisos.get(0).path("link").asString()).isEqualTo("/cobrancas?mes=todos&situacao=VENCIDAS");
         }
         assertThat(avisos(a.operador)).isEmpty();
         assertThat(avisos(b.admin)).isEmpty();

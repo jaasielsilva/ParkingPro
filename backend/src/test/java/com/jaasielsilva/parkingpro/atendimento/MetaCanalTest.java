@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro.atendimento;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.atendimento.canal.MensagemRecebida;
 import com.jaasielsilva.parkingpro.atendimento.canal.MetaCanal;
 import com.jaasielsilva.parkingpro.atendimento.canal.MetaClient;
@@ -93,6 +93,14 @@ class MetaCanalTest {
                 + "[{\"field\":\"messages\",\"value\":{\"metadata\":{\"phone_number_id\":\"1\"},\"statuses\":[{\"id\":\"x\"}]}}]}]}")))
                 .isEmpty();
         assertThat(canal.interpretar(json.readTree("{\"object\":\"page\"}"))).isEmpty();
+    }
+
+    @Test
+    void campoComTipoInesperadoEIgnoradoSemLancar() throws Exception {
+        assertThat(canal.interpretar(json.readTree("{\"object\":{\"a\":1}}"))).isEmpty();
+        assertThat(canal.interpretar(json.readTree("{\"object\":\"whatsapp_business_account\",\"entry\":[{\"changes\":"
+                + "[{\"field\":[\"messages\"]},{\"field\":\"messages\",\"value\":{\"metadata\":{\"phone_number_id\":\"1\"},"
+                + "\"messages\":[{\"from\":\"5511988887777\",\"type\":{},\"text\":{\"body\":\"oi\"}}]}}]}]}"))).isEmpty();
     }
 
     @Test
