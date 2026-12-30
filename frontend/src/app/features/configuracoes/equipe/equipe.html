@@ -1,7 +1,7 @@
-<app-page-header title="Configurações" subtitle="Quem acessa e o que cada pessoa pode fazer">
+<app-page-header title="Equipe" subtitle="Quem acessa e o que cada pessoa pode fazer">
   <button type="button" class="pp-btn" (click)="convidando.set(true)"><mat-icon>person_add</mat-icon>Convidar pessoa</button>
 </app-page-header>
-<app-abas grupo="configuracoes" />
+<a class="pp-link pp-voltar" routerLink="/configuracoes">‹ Voltar às configurações</a>
 
 <app-feedback [mensagem]="erro()" />
 
