@@ -5,7 +5,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.MSSQLServerContainer;
+import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.io.File;
@@ -23,8 +23,8 @@ import java.util.Arrays;
 @ActiveProfiles("test")
 public abstract class IntegrationTestBase {
 
-    static final MSSQLServerContainer<?> DB =
-            new MSSQLServerContainer<>("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense();
+    static final MSSQLServerContainer DB =
+            new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense();
 
     static {
         if (org.testcontainers.DockerClientFactory.instance().isDockerAvailable()) {

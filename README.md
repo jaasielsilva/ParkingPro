@@ -2,7 +2,7 @@
 
 Controle de mensalistas de vários estacionamentos com **reconciliação automática de pagamentos**: importe a planilha (CSV com `documento;valor;data`), o sistema reconhece o cliente pelo CPF/CNPJ, confere o valor e dá baixa na mensalidade; o que não bater fica em conferência. Painel com vagas, recebido no mês, últimos pagamentos e resumo por empresa (prévia: `docs/product/dashboard-preview.png`).
 
-Construído sobre a casca com **Spring Boot 3.5, Java 21, SQL Server, Angular 22 e Angular Material**. Inclui autenticação com MFA, sessões seguras, isolamento por tenant, auditoria, Docker e CI.
+Construído sobre a casca com **Spring Boot 4.2, Java 21, SQL Server, Angular 22 e Angular Material**. Inclui autenticação com MFA, sessões seguras, isolamento por tenant, auditoria, Docker e CI.
 
 ## Início rápido
 

@@ -20,10 +20,10 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 
 | Indicador | Situação |
 |---|---|
-| Testes do backend | 176 testes (99 unitários e 77 de integração), todos passando |
+| Testes do backend | 183 testes (101 unitários e 82 de integração), todos passando |
 | Testes do frontend | 83 testes, todos passando |
 | Scripts SQL | `000` a `018`. `016` e `017` alteram dados existentes: leia o §7 antes de aplicar |
-| Varredura de vulnerabilidades | Trivy e `npm audit` na esteira; 3 exceções aceitas até 2027-03-31 (§11) |
+| Varredura de vulnerabilidades | Trivy e `npm audit` na esteira; 1 exceção aceita até 2027-03-31 (§11) |
 | Cobrança por provedor (Asaas) | **Não existe.** É a próxima etapa (§15) |
 | O que depende do ambiente | HTTPS real, segredos em cofre, SMTP, cópia externa do backup: `docs/product/launch-checklist.md` |
 
@@ -52,16 +52,16 @@ Esta entrega acrescenta três papéis, equipe por convite, proteção contra bai
 | Camada | Tecnologia | Versão |
 |---|---|---|
 | Linguagem | Java (Temurin) | 21 |
-| Framework | Spring Boot | 3.5.16 |
-| Web / Segurança | Spring Framework / Spring Security | 6.2.19 / 6.5.11 |
-| Persistência | Hibernate / Spring Data JPA | 6.6.53 |
-| Banco | SQL Server | 2022 (driver `mssql-jdbc` 12.10.2.jre11) |
-| JWT | jjwt | 0.12.6 |
-| Servidor embutido / JSON | Tomcat / Jackson | 10.1.60 / 2.21.7 |
-| API docs | springdoc-openapi | 2.8.9 |
+| Framework | Spring Boot | 4.2.1 |
+| Web / Segurança | Spring Framework / Spring Security | 7.1.1 / 7.2.1 |
+| Persistência | Hibernate / Spring Data JPA | 7.4.18 / 4.2.1 |
+| Banco | SQL Server | 2022 (driver `mssql-jdbc` 13.6.3.jre11) |
+| JWT | jjwt | 0.13.0 |
+| Servidor embutido / JSON | Tomcat / Jackson | 11.0.30 / 3.1.9 (o jjwt ainda traz o Jackson 2.21.9) |
+| API docs | springdoc-openapi | 3.3.1 |
 | Frontend | Angular / Angular Material | 22.2.x / 22.2.2 (Material 3) |
 | Linguagem frontend | TypeScript (modo estrito) | 6.0 |
-| Testes | JUnit 5, Mockito, Testcontainers 1.21.3 / Vitest 5 | — |
+| Testes | JUnit 6, Mockito, Testcontainers 2.0.5 / Vitest 5 | — |
 | Infra | Docker Compose, nginx 1.31-alpine, Mailpit 1.21, GitHub Actions, Trivy | — |
 
 ---
@@ -263,20 +263,22 @@ Swagger só com `SWAGGER_ENABLED=true`.
 
 ## 9. Configuração (variáveis de ambiente)
 
-Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 32), `MFA_ENCRYPTION_KEY` (32 bytes base64). Demais (com padrões seguros): `APP_BASE_URL`, `REGISTRATION_ENABLED` (padrão **false** na aplicação), `COOKIE_SECURE` (padrão **true**), `JWT_ACCESS_MINUTES` (15), `REFRESH_DAYS` (7), `REFRESH_REUSE_GRACE_SECONDS` (10), `THROTTLE_*`, `FORWARD_HEADERS_STRATEGY`, `CORS_ALLOWED_ORIGINS`, `SWAGGER_ENABLED`, `SPRING_MAIL_*`, `MAIL_FROM`. No Docker: `APP_DB_USER`, `APP_DB_PASSWORD`, `DB_NAME`, `DB_TRUST_SERVER_CERT`. Detalhes comentados em `.env.example`.
+Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 32), `MFA_ENCRYPTION_KEY` (32 bytes base64). Demais (com padrões seguros): `APP_BASE_URL`, `REGISTRATION_ENABLED` (padrão **false** na aplicação), `COOKIE_SECURE` (padrão **true**), `JWT_ACCESS_MINUTES` (15), `REFRESH_DAYS` (7), `REFRESH_REUSE_GRACE_SECONDS` (10), `THROTTLE_*`, `FORWARD_HEADERS_STRATEGY` (`none` ou, atrás de proxy, `web-server`; até o Boot 4.1 o valor era `native`, que agora impede a partida), `CORS_ALLOWED_ORIGINS`, `SWAGGER_ENABLED`, `SPRING_MAIL_*`, `MAIL_FROM`. No Docker: `APP_DB_USER`, `APP_DB_PASSWORD`, `DB_NAME`, `DB_TRUST_SERVER_CERT`. Detalhes comentados em `.env.example`.
 
 ---
 
 ## 10. Qualidade e verificações realizadas
 
 ### 10.1 Testes automatizados
-Resultado da última execução: backend 176 testes (99 unitários e 77 de integração), todos passando; frontend 83 testes, todos passando.
+Resultado da última execução: backend 183 testes (101 unitários e 82 de integração), todos passando; frontend 83 testes, todos passando.
 
 | Suíte | Cobre |
 |---|---|
 | `JwtServiceTest`, `AuthServiceTest`, `TotpServiceTest`, `SecretCipherTest` | token, regras de cadastro e login, MFA (RFC 6238), cifra |
 | `AuthIntegrationTest`, `RegistrationDisabledIntegrationTest` | fluxos de conta e de negócio em SQL Server real (§5) |
 | `CobrancasIntegrationTest` | conferência com motivo, concorrência, índices únicos, prévia e cancelamento, filtros, máscara e ficha auditada, eliminação de contatos, papéis, isolamento entre contas, convite, vagas |
+| `IpAtrasDoProxyIntegrationTest` | IP real do cliente atrás do nginx (Tomcat de verdade) |
+| `TenantIsolationIntegrationTest` | isolamento direto no Hibernate: INSERT, consultas, sem tenant e `find` de outro tenant |
 | `PagamentoServiceTest`, `PlanilhaParserTest`, `CsvTest`, `DocumentoTest` | baixa e conciliação, leitura da planilha, CSV sem fórmulas, CPF/CNPJ |
 | Notificações (`CobrancasVencidasJobTest`, `NotificacoesIntegrationTest`) | avisos por papel, leitura e isolamento |
 | `ExcecoesDeVulnerabilidadeTest` | falha se o código passar a usar os recursos das CVEs aceitas (§11) |
@@ -294,25 +296,18 @@ O banco de teste é criado a partir dos **scripts reais** e o Hibernate roda com
 
 ---
 
-## 11. Vulnerabilidades (varredura de 2026-10-10, Trivy 0.58.0)
+## 11. Vulnerabilidades (JAR varrido em 2026-12-30, Trivy 0.58.0)
 
-Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRITICAL** em JAR, imagens (backend, frontend) e `package-lock.json`, **exceto** as 3 exceções abaixo, registradas em `.trivyignore.yaml` com justificativa. As duas do `spring-webmvc` foram reavaliadas em 2026-12-29; as três valem **até 2027-03-31** (depois disso o CI volta a falhar, forçando reavaliação).
+Comandos reproduzíveis estão no CI. Resultado do JAR: **0 HIGH/CRITICAL**, exceto a exceção abaixo, registrada em `.trivyignore.yaml` com justificativa e validade (depois da data o CI volta a falhar, forçando reavaliação).
 
-**O que a varredura encontrou e foi corrigido**
-- `mssql-jdbc` 12.6.4 → 12.10.2.jre11; Spring Boot 3.3.5 → 3.5.16; Jackson → 2.21.7; Tomcat → 10.1.60; micrometer/Spring atualizados pela BOM do Boot.
-- Imagem do nginx desatualizada (43 achados) → `nginx:1.31-alpine` + `apk upgrade`; backend: `apt upgrade` + remoção do binário `pebble` não usado.
-- Observação: a varredura só do `pom.xml` **não** enxerga as versões gerenciadas pelo Spring Boot; por isso o CI varre o **JAR final**.
-
-**Exceções aceitas (3)**
 | CVE | Motivo |
 |---|---|
-| CVE-2025-59250 (`mssql-jdbc`) | **Falso positivo**: usamos exatamente a versão corrigida (`12.10.2.jre11`); o Trivy lê a versão sem o sufixo |
-| CVE-2026-47884 (`spring-webmvc`, crítica) | Só afeta `XsltView`; a API só devolve JSON. Correção só existe no Spring Framework 7 (Boot 4) |
-| CVE-2026-47890 (`spring-webmvc`, crítica) | Só afeta SSE com *view fragments*; a API não usa SSE nem views. Idem |
+| CVE-2026-142242 (`jjwt-impl`, até 2027-03-31) | Só afeta quem decifra tokens JWE; a API só verifica tokens assinados. Ainda não há versão corrigida |
 
-O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a usar XSLT, views ou SSE: nesse caso a exceção correspondente precisa sair.
+O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a decifrar JWE: nesse caso a exceção precisa sair.
 
-**Risco estrutural**: o suporte de código aberto do Spring Boot 3.5 / Spring Framework 6.2 terminou em 2026. Correções futuras podem exigir a **migração para o Spring Boot 4** (mudanças relevantes: Spring 7, Jackson 3, Hibernate 7, Security 7). Recomenda-se planejá-la.
+- A migração para o **Spring Boot 4.2** eliminou as seis exceções do Spring e a do `mssql-jdbc`. Tomcat, Jackson, `mssql-jdbc` e Testcontainers voltaram a seguir o BOM do Boot, sem versão fixada no `pom.xml`.
+- A varredura só do `pom.xml` **não** enxerga as versões gerenciadas pelo Spring Boot; por isso o CI varre o **JAR final**. As imagens também são varridas no CI.
 
 ---
 
@@ -327,6 +322,7 @@ O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a usar XSLT, v
 - **Cadastro público** permite enumeração por "e-mail já cadastrado" (mitigada por limite por IP); o cadastro pode ser desligado, e a equipe entra por convite.
 - Sem CAPTCHA/anti-bot, sem aviso por e-mail de login suspeito, sem política de expiração/histórico de senhas, sem exigência de MFA para `ADMIN` (a tela Equipe mostra quem não ativou), sem verificação de senhas vazadas.
 - Cada request autenticado faz **1 consulta** de sessão (índice por PK) — escala bem, mas é um custo.
+- Até 2026-12-30 a lista de proxies confiáveis (`internal-proxies`) estava com a expressão errada e nunca era reconhecida: a auditoria gravava o IP do nginx e o limite por IP valia para todos os usuários juntos. Corrigido com faixas CIDR; os registros antigos continuam com o IP do nginx.
 - O IP registrado depende do proxy: **no Docker Desktop local aparece o gateway** (`172.x.0.1`), não o IP real. Em produção, o proxy/balanceador precisa repassar `X-Forwarded-For` corretamente.
 - O redirecionamento HTTP→HTTPS do override assume a porta 443 (produção); localmente acesse `https://localhost:8443` direto.
 
@@ -374,7 +370,7 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 
 1. **Integração com o Asaas** (nada implementado). Começa com a conta própria em uma unidade, primeiro no sandbox. A chave é colada na tela de Configurações e guardada cifrada. Pix em destaque; boleto e cartão na página do Asaas. Multa de 2% e juros de 1% ao mês só se estiverem no contrato. O recebimento deve entrar por `PagamentoService`, com o número da cobrança em `chave_externa`.
 2. Configurar o backup cifrado fora do servidor e provar a restauração (`deploy/vps/README.md`).
-3. Planejar a migração para **Spring Boot 4** antes de 2027-03-31 (remove as exceções do `spring-webmvc`, §11).
+3. Acompanhar a correção do `jjwt` (CVE-2026-142242) antes de 2027-03-31 (§11) e manter o Spring Boot 4 atualizado.
 4. Definir retenção de clientes inativos e de conversas do WhatsApp.
 5. Decidir sobre MFA obrigatório para `ADMIN` e criar a tela de auditoria.
 6. Ligar a proteção de branch no GitHub exigindo CI verde; atualizar a versão fixa do Trivy no `ci.yml` periodicamente.

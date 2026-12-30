@@ -15,7 +15,7 @@ spring:
         jdbc:
           time_zone: UTC
         type:
-          # Instant <-> DATETIME2 (padrao do Hibernate 6 seria DATETIMEOFFSET).
+          # Instant <-> DATETIME2 (padrao do Hibernate seria DATETIMEOFFSET).
           preferred_instant_jdbc_type: TIMESTAMP
   # E-mail via SMTP: defina SPRING_MAIL_HOST (e PORT/USERNAME/PASSWORD). Sem host, os e-mails nao saem
   # (LoggingEmailSender registra so destinatario e assunto).
@@ -26,15 +26,18 @@ logging:
     org.hibernate.orm.incubating: ERROR
 
 server:
-  # "native": o Tomcat confia em X-Forwarded-* apenas de proxies internos (rede privada/Docker).
-  # Use FORWARD_HEADERS_STRATEGY=native atras de nginx/load balancer, para IP real e HTTPS corretos.
-  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
-  # Lista de IPs/ranges que podem ser proxies confiaveis para X-Forwarded-For (SEC-004).
+  # "web-server" (chamava "native" ate o Spring Boot 4.1): o Tomcat confia em X-Forwarded-* apenas de proxies internos
+  # (rede privada/Docker). Use FORWARD_HEADERS_STRATEGY=web-server atras de nginx/load balancer, para IP real e HTTPS corretos.
+  request:
+    header:
+      forwarded:
+        strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  # Faixas (CIDR, separadas por virgula) que podem ser proxies confiaveis para X-Forwarded-For (SEC-004).
   # O default cobre redes privadas RFC-1918 e loopback (Docker, Kubernetes, nginx local).
   # Em producao, restrinja ao range real do seu load balancer/nginx.
   tomcat:
     remoteip:
-      internal-proxies: ${TOMCAT_INTERNAL_PROXIES:10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|127\\.\\d+\\.\\d+\\.\\d+}
+      internal-proxies: "${TOMCAT_INTERNAL_PROXIES:10.0.0.0/8, 192.168.0.0/16, 172.16.0.0/12, 127.0.0.0/8}"
   error:
     include-message: never
     include-stacktrace: never

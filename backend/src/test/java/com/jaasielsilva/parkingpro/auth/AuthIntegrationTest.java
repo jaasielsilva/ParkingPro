@@ -13,13 +13,13 @@ import com.jaasielsilva.parkingpro.tenant.TenantRepository;
 import com.jaasielsilva.parkingpro.user.Papel;
 import com.jaasielsilva.parkingpro.user.Usuario;
 import com.jaasielsilva.parkingpro.user.UsuarioRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
@@ -114,7 +114,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
     private Tokens tokensFrom(MvcResult result) throws Exception {
         JsonNode node = json.readTree(result.getResponse().getContentAsString());
         Cookie cookie = result.getResponse().getCookie("refresh_token");
-        return new Tokens(node.path("accessToken").asText(null), cookie == null ? null : cookie.getValue());
+        return new Tokens(node.path("accessToken").asString(null), cookie == null ? null : cookie.getValue());
     }
 
     private Tokens login(String email, String password) throws Exception {
@@ -373,7 +373,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codigos.length()").value(8))
                 .andReturn();
-        return json.readTree(r.getResponse().getContentAsString()).path("codigos").get(0).asText();
+        return json.readTree(r.getResponse().getContentAsString()).path("codigos").get(0).asString();
     }
 
     @Test
@@ -388,7 +388,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.accessToken").doesNotExist())
                 .andReturn();
         assertThat(step1.getResponse().getHeader("Set-Cookie")).isNull();
-        String mfaToken = json.readTree(step1.getResponse().getContentAsString()).path("mfaToken").asText();
+        String mfaToken = json.readTree(step1.getResponse().getContentAsString()).path("mfaToken").asString();
 
         postJson("/api/v1/auth/mfa/verify", body("mfaToken", mfaToken, "codigo", "000000")).andExpect(status().isUnauthorized());
         // o passo do codigo usado na ativacao nao serve de novo (replay); o do proximo passo serve
@@ -405,7 +405,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
         String email = registerAndVerify(email());
         enableMfa(email, login(email, PASSWORD));
         String mfaToken = json.readTree(postJson("/api/v1/auth/login", body("email", email, "senha", PASSWORD))
-                .andReturn().getResponse().getContentAsString()).path("mfaToken").asText();
+                .andReturn().getResponse().getContentAsString()).path("mfaToken").asString();
 
         me(mfaToken).andExpect(status().isUnauthorized());
     }
@@ -417,7 +417,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
 
         for (int attempt = 0; attempt < 2; attempt++) {
             String mfaToken = json.readTree(postJson("/api/v1/auth/login", body("email", email, "senha", PASSWORD))
-                    .andReturn().getResponse().getContentAsString()).path("mfaToken").asText();
+                    .andReturn().getResponse().getContentAsString()).path("mfaToken").asString();
             postJson("/api/v1/auth/mfa/verify", body("mfaToken", mfaToken, "codigo", recovery))
                     .andExpect(attempt == 0 ? status().isOk() : status().isUnauthorized());
         }

@@ -3,7 +3,7 @@ package com.jaasielsilva.parkingpro.security;
 import com.jaasielsilva.parkingpro.auth.session.SessaoRepository;
 import com.jaasielsilva.parkingpro.shared.ApiError;
 import com.jaasielsilva.parkingpro.shared.CorrelationIdFilter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

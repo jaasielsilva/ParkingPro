@@ -1,7 +1,8 @@
 package com.jaasielsilva.parkingpro.atendimento;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.atendimento.canal.CanaisWhatsApp;
 import com.jaasielsilva.parkingpro.atendimento.canal.CanalWhatsApp;
 import com.jaasielsilva.parkingpro.atendimento.canal.RequisicaoWebhook;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.util.Map;
 
 /**
@@ -80,7 +80,7 @@ public class WebhookController {
     private JsonNode ler(byte[] corpo) {
         try {
             return json.readTree(corpo);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw BusinessException.badRequest("Corpo invalido");
         }
     }

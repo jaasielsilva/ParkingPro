@@ -9,7 +9,7 @@ Queremos iniciar produtos novos rapidamente, com uma base que já traga autentic
 ## Decisões
 | Tema | Decisão | Motivo |
 |---|---|---|
-| Linguagem/framework | Java 21 + Spring Boot 3.5, Maven | LTS, ecossistema maduro |
+| Linguagem/framework | Java 21 + Spring Boot 4.2, Maven (3.5 até 2026-12) | LTS, ecossistema maduro |
 | Frontend | Angular 22 + Angular Material 3 (standalone, signals, TS estrito) | Biblioteca oficial, acessível, tema claro/escuro |
 | Banco | SQL Server | requisito do dono do projeto |
 | Acesso a dados | Spring Data JPA/Hibernate com `ddl-auto=validate` | ORM produtivo sem deixar o Hibernate alterar o schema |
@@ -22,5 +22,5 @@ Queremos iniciar produtos novos rapidamente, com uma base que já traga autentic
 
 ## Pontos a revisitar por produto
 - **HS256** (segredo compartilhado) → RS256/ES256 ou IdP se houver outros serviços.
-- **Spring Boot 3.5**: o suporte de código aberto da linha 3.x encerrou em 2026; migrar para o Boot 4 (Spring Framework 7) está planejado e destrava as CVEs aceitas em `.trivyignore.yaml`.
+- **Spring Boot**: migrado da linha 3.5 (sem correções gratuitas desde 2026) para a 4.2 em 2026-12. Cada linha recebe correções por tempo limitado: acompanhe o Dependabot.
 - Rate limit global da API (além do login), WAF/CAPTCHA, notificações de login suspeito.

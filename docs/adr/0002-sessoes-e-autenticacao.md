@@ -25,6 +25,6 @@ O ADR 0001 usava um JWT único de 60 minutos guardado em `sessionStorage`. Isso 
 - **HS256**: um segredo compartilhado. Se outros serviços precisarem validar tokens, migrar para RS256/ES256 ou IdP (Entra ID, Keycloak).
 - **Perder/trocar `MFA_ENCRYPTION_KEY`** invalida o MFA já configurado. Guarde a chave em cofre e planeje rotação (re-criptografia).
 - A validação de sessão faz **1 consulta por request** (índice por PK). Se virar gargalo, cachear por alguns segundos aceitando atraso equivalente na revogação.
-- IP do cliente depende de `FORWARD_HEADERS_STRATEGY=native` e de o proxy sobrescrever `X-Forwarded-For`. Atrás de outro balanceador, ajuste o nginx/`internal-proxies`.
+- IP do cliente depende de `FORWARD_HEADERS_STRATEGY=web-server` e de o proxy sobrescrever `X-Forwarded-For`. Atrás de outro balanceador, ajuste o nginx/`internal-proxies`.
 - Cadastro público ainda permite enumeração por "e-mail já cadastrado" (409), mitigada por limite por IP. Produtos sensíveis devem desligar o cadastro ou trocar por convite.
 - Sem proteção contra bots (CAPTCHA) e sem notificação por e-mail de login suspeito.

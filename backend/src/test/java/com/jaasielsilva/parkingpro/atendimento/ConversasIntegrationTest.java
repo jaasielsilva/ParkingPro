@@ -1,7 +1,7 @@
 package com.jaasielsilva.parkingpro.atendimento;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.IntegrationTestBase;
 import com.jaasielsilva.parkingpro.atendimento.canal.MetaClient;
 import com.jaasielsilva.parkingpro.atendimento.canal.WahaClient;
@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -82,14 +82,14 @@ class ConversasIntegrationTest extends IntegrationTestBase {
                 .content("{\"canal\":\"waha\",\"instancia\":\"s" + tenant + "\",\"ativo\":true}")).andExpect(status().isOk());
         String corpo = mvc.perform(post("/api/v1/atendimento/config/token").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return new Conta(tenant, email, token, json.readTree(corpo).path("token").asText());
+        return new Conta(tenant, email, token, json.readTree(corpo).path("token").asString());
     }
 
     private String login(String email) throws Exception {
         String corpo = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", email, "senha", SENHA))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return json.readTree(corpo).path("accessToken").asText();
+        return json.readTree(corpo).path("accessToken").asString();
     }
 
     /** Colega do mesmo escritorio (papel USER). */
@@ -147,25 +147,25 @@ class ConversasIntegrationTest extends IntegrationTestBase {
         JsonNode l = lista(a.token(), "");
         assertThat(l.path("itens")).hasSize(1);
         JsonNode item = l.path("itens").get(0);
-        assertThat(item.path("situacao").asText()).isEqualTo("ASSISTENTE");
+        assertThat(item.path("situacao").asString()).isEqualTo("ASSISTENTE");
         assertThat(item.path("naoLidas").asInt()).isEqualTo(1);
-        assertThat(item.path("telefone").asText()).isEqualTo(TEL);
-        assertThat(item.path("previa").asText()).contains("assistente virtual"); // ultima mensagem = resposta do bot
+        assertThat(item.path("telefone").asString()).isEqualTo(TEL);
+        assertThat(item.path("previa").asString()).contains("assistente virtual"); // ultima mensagem = resposta do bot
         assertThat(l.path("contagens").path("todas").asInt()).isEqualTo(1);
         assertThat(l.path("contagens").path("naoLidas").asInt()).isEqualTo(1);
         long id = item.path("id").asLong();
 
         JsonNode msgs = mensagens(a, id);
         assertThat(msgs).hasSize(2);
-        assertThat(msgs.get(0).path("origem").asText()).isEqualTo("CONTATO");
-        assertThat(msgs.get(1).path("origem").asText()).isEqualTo("BOT");
+        assertThat(msgs.get(0).path("origem").asString()).isEqualTo("CONTATO");
+        assertThat(msgs.get(1).path("origem").asString()).isEqualTo("BOT");
 
         api(post("/api/v1/atendimento/conversas/" + id + "/lida"), a.token()).andExpect(status().isNoContent());
         assertThat(lista(a.token(), "?filtro=NAO_LIDAS").path("itens")).isEmpty();
 
         // Assumir: o assistente se cala.
         api(post("/api/v1/atendimento/conversas/" + id + "/assumir"), a.token()).andExpect(status().isOk());
-        assertThat(lista(a.token(), "?filtro=EM_ATENDIMENTO").path("itens").get(0).path("atendenteNome").asText()).isEqualTo("Dona Ana");
+        assertThat(lista(a.token(), "?filtro=EM_ATENDIMENTO").path("itens").get(0).path("atendenteNome").asString()).isEqualTo("Dona Ana");
         int botAntes = saidas(a, "BOT");
         contatoDiz(a, "tem vaga hoje?");
         assertThat(saidas(a, "BOT")).isEqualTo(botAntes);
@@ -187,7 +187,7 @@ class ConversasIntegrationTest extends IntegrationTestBase {
 
         // O contato escreve de novo: volta para o assistente.
         contatoDiz(a, "oi");
-        assertThat(lista(a.token(), "").path("itens").get(0).path("situacao").asText()).isEqualTo("ASSISTENTE");
+        assertThat(lista(a.token(), "").path("itens").get(0).path("situacao").asString()).isEqualTo("ASSISTENTE");
         assertThat(saidas(a, "BOT")).isGreaterThan(botAntes + 1);
     }
 
@@ -202,7 +202,7 @@ class ConversasIntegrationTest extends IntegrationTestBase {
         JsonNode d = json.readTree(api(get("/api/v1/atendimento/conversas/" + id), a.token()).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertThat(d.path("pedidos")).hasSize(1);
-        assertThat(d.path("pedidos").get(0).path("motivo").asText()).contains("segunda via");
+        assertThat(d.path("pedidos").get(0).path("motivo").asString()).contains("segunda via");
 
         api(post("/api/v1/atendimento/conversas/" + id + "/assumir"), a.token()).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT status FROM atendimento_pedido WHERE tenant_id = ?", String.class, a.tenantId())).isEqualTo("EM_ATENDIMENTO");
@@ -259,7 +259,7 @@ class ConversasIntegrationTest extends IntegrationTestBase {
         api(post("/api/v1/atendimento/conversas/" + idA + "/assumir"), b.token()).andExpect(status().isNotFound());
         enviar(idA, b.token(), "invasao").andExpect(status().isNotFound());
         api(post("/api/v1/atendimento/conversas/" + idA + "/finalizar"), b.token()).andExpect(status().isNotFound());
-        assertThat(lista(a.token(), "").path("itens").get(0).path("situacao").asText()).isEqualTo("ASSISTENTE");
+        assertThat(lista(a.token(), "").path("itens").get(0).path("situacao").asString()).isEqualTo("ASSISTENTE");
     }
 
     @Test
@@ -283,7 +283,7 @@ class ConversasIntegrationTest extends IntegrationTestBase {
         JsonNode novas = json.readTree(api(get("/api/v1/atendimento/conversas/" + id + "/mensagens?depois=" + ultimo), a.token())
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(novas).hasSize(1);
-        assertThat(novas.get(0).path("conteudo").asText()).isEqualTo("mais uma");
+        assertThat(novas.get(0).path("conteudo").asString()).isEqualTo("mais uma");
         assertThat(lista(a.token(), "?tamanho=1").path("paginas").asInt()).isEqualTo(1);
     }
 }

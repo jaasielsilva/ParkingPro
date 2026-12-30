@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.atendimento;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.jaasielsilva.parkingpro.atendimento.canal.MensagemRecebida;
 import com.jaasielsilva.parkingpro.atendimento.canal.WahaCanal;
 import com.jaasielsilva.parkingpro.atendimento.canal.WahaClient;
@@ -42,6 +42,14 @@ class WahaCanalTest {
     @Test
     void ignoraOutrosEventos() throws Exception {
         assertThat(canal.interpretar(json.readTree("{\"event\":\"session.status\",\"payload\":{\"status\":\"WORKING\"}}"))).isEmpty();
+    }
+
+    @Test
+    void campoComTipoInesperadoEIgnoradoSemLancar() throws Exception {
+        assertThat(canal.interpretar(json.readTree("{\"event\":{\"a\":1}}"))).isEmpty();
+        assertThat(ler("{\"from\":\"5511988887777@c.us\",\"fromMe\":false,\"body\":{\"a\":1}}")).isEmpty();
+        assertThat(ler("{\"id\":{\"a\":1},\"from\":\"5511988887777@c.us\",\"fromMe\":false,\"body\":\"oi\"}"))
+                .singleElement().satisfies(m -> assertThat(m.externalId()).isNull());
     }
 
     @Test

@@ -10,16 +10,12 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * As excecoes do .trivyignore.yaml valem porque a API nao usa os recursos afetados: XSLT, views, Server-Sent Events, API
- * funcional, WebFlux, ligacao de formulario em objeto, EndpointRequest/PathRequest e JWE. Se alguem passar a usar, este
- * teste falha e a excecao correspondente precisa sair.
+ * As excecoes do .trivyignore.yaml valem porque a API nao usa os recursos afetados. Hoje resta uma: decifrar tokens JWE
+ * (jjwt, CVE-2026-142242). Se alguem passar a usar, este teste falha e a excecao correspondente precisa sair.
  */
 class ExcecoesDeVulnerabilidadeTest {
 
-    private static final Pattern PROIBIDO = Pattern.compile(
-            "XsltView|ModelAndView|FragmentsRendering|SseEmitter|ServerSentEvent|TEXT_EVENT_STREAM|text/event-stream|ViewResolver"
-                    + "|RouterFunction|ServerResponse|web\\.reactive|DataBinder|BeanWrapper|DirectFieldAccessor|@ModelAttribute"
-                    + "|EndpointRequest|PathRequest|decryptWith|Jwe");
+    private static final Pattern PROIBIDO = Pattern.compile("decryptWith|Jwe");
 
     @Test
     void codigoNaoUsaOsRecursosAfetados() throws IOException {
