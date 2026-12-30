@@ -17,6 +17,7 @@ import { Feedback } from '../../shared/feedback/feedback';
   selector: 'app-clientes',
   imports: [Feedback, RouterLink, CurrencyPipe, MatIconModule, MatPaginatorModule, PageHeader],
   templateUrl: './clientes.html',
+  host: { class: 'pp-tela-lista' },
 })
 export class Clientes implements OnInit {
   private readonly api = inject(ParkingApi);

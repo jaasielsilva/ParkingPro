@@ -35,50 +35,52 @@
   </form>
 }
 
-<div class="pp-card pp-table-wrap pp-table-wrap--cards">
-  <table class="pp-table">
-    <thead>
-      <tr>
-        <th>Unidade</th>
-        <th class="num">Vagas</th>
-        <th class="num">Ocupadas</th>
-        <th class="num">Mensalistas</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (e of visiveis(); track e.id) {
+<div class="pp-card pp-lista">
+  <div class="pp-table-wrap pp-table-wrap--cards">
+    <table class="pp-table">
+      <thead>
         <tr>
-          <td data-label="Unidade">
-            <div>
-              <a class="pp-link" [routerLink]="['/estacionamentos', e.id]">{{ e.nome }}</a>
-              @if (!e.ativa) {
-                <span class="pp-badge pp-badge--muted">Inativo</span>
-              }
-              @if (e.cnpj) {
-                <br /><span class="hint">{{ formatar(e.cnpj) }}</span>
-              }
-            </div>
-          </td>
-          <td data-label="Vagas" class="num">{{ e.vagas }}</td>
-          <td data-label="Ocupadas" class="num">{{ e.ocupadas }} ({{ ocupacao(e) }}%)</td>
-          <td data-label="Mensalistas" class="num">{{ e.mensalistas }}</td>
-          <td class="num">
-            <a class="pp-btn pp-btn--ghost pp-btn--small" [routerLink]="['/estacionamentos', e.id]">Ver mapa</a>
-            @if (isAdmin()) {
-              <button class="pp-btn pp-btn--ghost pp-btn--small" type="button" (click)="abrir(e)">Editar</button>
-            }
-          </td>
+          <th>Unidade</th>
+          <th class="num">Vagas</th>
+          <th class="num">Ocupadas</th>
+          <th class="num">Mensalistas</th>
+          <th></th>
         </tr>
-      } @empty {
-        <tr>
-          <td colspan="5" class="pp-empty">
-            {{ carregando() ? 'Carregando…' : 'Nenhum estacionamento cadastrado.' }}
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (e of visiveis(); track e.id) {
+          <tr>
+            <td data-label="Unidade">
+              <div>
+                <a class="pp-link" [routerLink]="['/estacionamentos', e.id]">{{ e.nome }}</a>
+                @if (!e.ativa) {
+                  <span class="pp-badge pp-badge--muted">Inativo</span>
+                }
+                @if (e.cnpj) {
+                  <br /><span class="hint">{{ formatar(e.cnpj) }}</span>
+                }
+              </div>
+            </td>
+            <td data-label="Vagas" class="num">{{ e.vagas }}</td>
+            <td data-label="Ocupadas" class="num">{{ e.ocupadas }} ({{ ocupacao(e) }}%)</td>
+            <td data-label="Mensalistas" class="num">{{ e.mensalistas }}</td>
+            <td class="num">
+              <a class="pp-btn pp-btn--ghost pp-btn--small" [routerLink]="['/estacionamentos', e.id]">Ver mapa</a>
+              @if (isAdmin()) {
+                <button class="pp-btn pp-btn--ghost pp-btn--small" type="button" (click)="abrir(e)">Editar</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="pp-empty">
+              {{ carregando() ? 'Carregando…' : 'Nenhum estacionamento cadastrado.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
   <mat-paginator
     [length]="total()"
     [pageIndex]="pagina()"
