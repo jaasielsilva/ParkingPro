@@ -204,9 +204,9 @@ class CobrancaAsaasIntegrationTest extends ApiIntegrationTestBase {
         assertThat(s.cobranca().path("status").asString()).isEqualTo("PENDENTE");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notificacao WHERE tenant_id = ? AND titulo LIKE '%recusou a chave%'",
                 Integer.class, s.conta.tenant)).isEqualTo(1);
-        // Chave nova: a cobranca parada sai sozinha.
+        // Chave nova: a cobranca parada sai sozinha, mesmo com o horario arredondado um pouco para a frente.
         conectar(s.conta, s.chave.substring(0, s.chave.length() - 1) + "2").andExpect(status().isOk());
-        jdbc.update("UPDATE cobranca SET proxima_tentativa_em = SYSUTCDATETIME() WHERE tenant_id = ?", s.conta.tenant);
+        jdbc.update("UPDATE cobranca SET proxima_tentativa_em = DATEADD(MILLISECOND, 500, SYSUTCDATETIME()) WHERE tenant_id = ?", s.conta.tenant);
         worker.rodar();
         assertThat(s.cobranca().path("status").asString()).isEqualTo("ABERTA");
     }
