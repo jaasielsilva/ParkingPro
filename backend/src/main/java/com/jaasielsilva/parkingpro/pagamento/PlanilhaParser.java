@@ -1,5 +1,6 @@
 package com.jaasielsilva.parkingpro.pagamento;
 
+import com.jaasielsilva.parkingpro.shared.Documento;
 import com.jaasielsilva.parkingpro.shared.Fuso;
 
 import java.math.BigDecimal;
@@ -52,11 +53,11 @@ public final class PlanilhaParser {
                 continue;
             }
             if (c.length < 2) {
-                erros.add(new Erro(i + 1, "Linha precisa ter ao menos documento e valor"));
+                erros.add(new Erro(i + 1, "Linha precisa ter documento, valor e data"));
                 continue;
             }
-            String doc = Fuso.digitos(limpar(c[0]));
-            if (doc.length() != 11 && doc.length() != 14) {
+            String doc = Documento.normalizar(limpar(c[0]));
+            if (!Documento.temFormato(doc)) {
                 erros.add(new Erro(i + 1, "Documento invalido"));
                 continue;
             }
@@ -65,7 +66,12 @@ public final class PlanilhaParser {
                 erros.add(new Erro(i + 1, "Valor invalido"));
                 continue;
             }
-            LocalDate data = c.length > 2 && !limpar(c[2]).isEmpty() ? data(limpar(c[2])) : Fuso.hoje();
+            // Sem data nao da para saber se a linha ja foi importada: assumir "hoje" daria baixa de novo no reenvio.
+            if (c.length < 3 || limpar(c[2]).isEmpty()) {
+                erros.add(new Erro(i + 1, "Informe a data do pagamento (dd/MM/aaaa)"));
+                continue;
+            }
+            LocalDate data = data(limpar(c[2]));
             if (data == null) {
                 erros.add(new Erro(i + 1, "Data invalida (use dd/MM/aaaa)"));
                 continue;

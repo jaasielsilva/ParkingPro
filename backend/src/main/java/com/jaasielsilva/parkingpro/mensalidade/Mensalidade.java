@@ -48,6 +48,9 @@ public class Mensalidade extends TenantScopedEntity {
     @Column(name = "pago_em")
     private Instant pagoEm;
 
+    @Column(name = "cancelamento_motivo", length = 200)
+    private String cancelamentoMotivo;
+
     /** Evita baixa dupla concorrente da mesma mensalidade. */
     @Version
     private long versao;
@@ -79,11 +82,16 @@ public class Mensalidade extends TenantScopedEntity {
         this.pagoEm = pagoEm;
     }
 
-    public void cancelar() {
+    public boolean vencida(LocalDate hoje) {
+        return status == StatusMensalidade.ABERTA && vencimento.isBefore(hoje);
+    }
+
+    public void cancelar(String motivo) {
         if (status != StatusMensalidade.ABERTA) {
             throw BusinessException.conflict("Somente mensalidades em aberto podem ser canceladas");
         }
         this.status = StatusMensalidade.CANCELADA;
+        this.cancelamentoMotivo = motivo;
     }
 
     public Long getId() { return id; }
@@ -94,4 +102,5 @@ public class Mensalidade extends TenantScopedEntity {
     public LocalDate getVencimento() { return vencimento; }
     public StatusMensalidade getStatus() { return status; }
     public Instant getPagoEm() { return pagoEm; }
+    public String getCancelamentoMotivo() { return cancelamentoMotivo; }
 }

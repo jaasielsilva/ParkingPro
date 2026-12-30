@@ -3,6 +3,7 @@ package com.jaasielsilva.parkingpro.dashboard;
 import com.jaasielsilva.parkingpro.empresa.Empresa;
 import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
 import com.jaasielsilva.parkingpro.mensalidade.MensalidadeRepository;
+import com.jaasielsilva.parkingpro.mensalidade.MensalidadeService;
 import com.jaasielsilva.parkingpro.pagamento.Pagamento;
 import com.jaasielsilva.parkingpro.pagamento.PagamentoRepository;
 import com.jaasielsilva.parkingpro.pagamento.StatusPagamento;
@@ -24,6 +25,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -51,7 +53,8 @@ public class DashboardService {
     public record ResumoEmpresa(Long empresaId, String nome, BigDecimal recebido, int percentual) {
     }
 
-    public record Dashboard(String mes, Vagas vagas, Recebido recebido, ReconciliacaoHoje reconciliacao,
+    /** Os campos financeiros vem nulos (ou vazios) para quem nao e ADMIN nem FINANCEIRO. */
+    public record Dashboard(String mes, Vagas vagas, MensalidadeService.Resumo cobrancas, Recebido recebido, ReconciliacaoHoje reconciliacao,
                             List<UltimoPagamento> ultimosPagamentos, List<PontoDia> recebimentoDiario,
                             List<ResumoEmpresa> porEmpresa) {
     }
@@ -61,18 +64,23 @@ public class DashboardService {
     private final MensalidadeRepository mensalidades;
     private final EmpresaRepository empresas;
     private final ClienteRepository clientes;
+    private final MensalidadeService mensalidadeService;
 
     public DashboardService(VagaRepository vagas, PagamentoRepository pagamentos, MensalidadeRepository mensalidades,
-                            EmpresaRepository empresas, ClienteRepository clientes) {
+                            EmpresaRepository empresas, ClienteRepository clientes, MensalidadeService mensalidadeService) {
         this.vagas = vagas;
         this.pagamentos = pagamentos;
         this.mensalidades = mensalidades;
         this.empresas = empresas;
         this.clientes = clientes;
+        this.mensalidadeService = mensalidadeService;
     }
 
     @Transactional(readOnly = true)
-    public Dashboard montar(YearMonth mes) {
+    public Dashboard montar(YearMonth mes, boolean comValores) {
+        if (!comValores) {
+            return new Dashboard(mes.toString(), resumoVagas(), null, null, null, List.of(), List.of(), List.of());
+        }
         Instant ini = Fuso.inicioDoMes(mes);
         Instant fim = Fuso.inicioDoMes(mes.plusMonths(1));
         BigDecimal recebido = pagamentos.somaConfirmados(ini, fim);
@@ -85,7 +93,7 @@ public class DashboardService {
         Instant hojeIni = Fuso.inicioDoDia(hoje);
         Instant hojeFim = Fuso.inicioDoDia(hoje.plusDays(1));
 
-        return new Dashboard(mes.toString(), resumoVagas(), new Recebido(recebido, anterior, variacao),
+        return new Dashboard(mes.toString(), resumoVagas(), mensalidadeService.resumo(mes), new Recebido(recebido, anterior, variacao),
                 new ReconciliacaoHoje(pagamentos.contarConfirmados(hojeIni, hojeFim),
                         pagamentos.somaConfirmados(hojeIni, hojeFim),
                         pagamentos.countByStatus(StatusPagamento.EM_CONFERENCIA)),
@@ -106,8 +114,9 @@ public class DashboardService {
     }
 
     private List<UltimoPagamento> ultimos() {
-        Map<Long, Cliente> porId = clientes.findAll().stream().collect(Collectors.toMap(Cliente::getId, Function.identity()));
         List<Pagamento> ultimos = pagamentos.findTop4ByStatusOrderByPagoEmDescIdDesc(StatusPagamento.CONFIRMADO);
+        Map<Long, Cliente> porId = clientes.findByIdIn(ultimos.stream().map(Pagamento::getClienteId).filter(Objects::nonNull)
+                .distinct().toList()).stream().collect(Collectors.toMap(Cliente::getId, Function.identity()));
         return ultimos.stream().map(p -> new UltimoPagamento(p.getId(), p.getPagoEm(),
                 p.getClienteId() == null || porId.get(p.getClienteId()) == null ? "-" : porId.get(p.getClienteId()).getNome(),
                 p.getValor(), p.getStatus())).toList();

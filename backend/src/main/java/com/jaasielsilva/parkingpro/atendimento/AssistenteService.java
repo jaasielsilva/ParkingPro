@@ -2,11 +2,14 @@ package com.jaasielsilva.parkingpro.atendimento;
 
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.notificacao.NotificacaoService;
+import com.jaasielsilva.parkingpro.user.Papel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -47,9 +50,11 @@ public class AssistenteService {
     private final ClienteRepository clientes;
     private final FilaEnvio fila;
     private final TravaContato trava;
+    private final NotificacaoService notificacoes;
 
     public AssistenteService(AtendimentoConfigRepository configs, ConversaRepository conversas, MensagemRepository mensagens,
-                             PedidoRepository pedidos, ClienteRepository clientes, FilaEnvio fila, TravaContato trava) {
+                             PedidoRepository pedidos, ClienteRepository clientes, FilaEnvio fila, TravaContato trava,
+                             NotificacaoService notificacoes) {
         this.configs = configs;
         this.conversas = conversas;
         this.mensagens = mensagens;
@@ -57,6 +62,7 @@ public class AssistenteService {
         this.clientes = clientes;
         this.fila = fila;
         this.trava = trava;
+        this.notificacoes = notificacoes;
     }
 
     /**
@@ -138,6 +144,8 @@ public class AssistenteService {
                 : conversa.getNomeContato() != null ? conversa.getNomeContato() : "Contato sem nome";
         pedidos.save(new Pedido(conversa.getId(), cliente == null ? null : cliente.getId(), limitar(nome, 200),
                 conversa.getTelefone(), limitar(motivo, MOTIVO_MAX)));
+        notificacoes.avisar(EnumSet.allOf(Papel.class), null, "Novo pedido no atendimento",
+                "Um contato pediu para falar com a equipe pelo WhatsApp.", "/atendimento");
         return "Anotado! Nossa equipe entra em contato em breve. Para voltar ao menu, envie *menu*.";
     }
 

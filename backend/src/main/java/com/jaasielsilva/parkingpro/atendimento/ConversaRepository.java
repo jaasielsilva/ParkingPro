@@ -8,11 +8,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ConversaRepository extends TenantScopedRepository<Conversa> {
 
     Optional<Conversa> findByTelefone(String telefone);
+
+    /** Uma conversa ligada a outro cliente (telefone compartilhado) nao entra pelo numero. */
+    @Query("select c from Conversa c where c.clienteId = :clienteId or (c.clienteId is null and c.telefone in :telefones)")
+    List<Conversa> findByClienteIdOrTelefoneIn(@Param("clienteId") Long clienteId, @Param("telefones") Collection<String> telefones);
 
     /**
      * Lista da caixa de conversas, da mais recente para a mais antiga. Busca por nome, telefone ou texto de qualquer mensagem

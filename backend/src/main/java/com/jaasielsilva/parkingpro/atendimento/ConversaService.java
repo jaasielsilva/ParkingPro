@@ -9,6 +9,7 @@ import com.jaasielsilva.parkingpro.mensalidade.MensalidadeRepository;
 import com.jaasielsilva.parkingpro.mensalidade.StatusMensalidade;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
+import com.jaasielsilva.parkingpro.shared.Documento;
 import com.jaasielsilva.parkingpro.user.Papel;
 import com.jaasielsilva.parkingpro.user.UsuarioRepository;
 import jakarta.persistence.EntityManager;
@@ -54,8 +55,9 @@ public class ConversaService {
         }
     }
 
-    public record ClienteView(Long id, String nome, String documento, String placa, String telefone,
-                              BigDecimal valorMensalidade, int mensalidadesAbertas, BigDecimal totalAberto) {
+    /** O que esta em aberto vai nulo para o operador: divida e assunto do financeiro. */
+    public record ClienteView(Long id, String nome, String documento, String placa,
+                              BigDecimal valorMensalidade, Integer mensalidadesAbertas, BigDecimal totalAberto) {
     }
 
     public record PedidoView(Long id, String motivo, StatusPedido status, String observacao, Instant criadoEm) {
@@ -122,7 +124,7 @@ public class ConversaService {
     }
 
     @Transactional(readOnly = true)
-    public Detalhe detalhe(Long id) {
+    public Detalhe detalhe(Long id, AuthPrincipal user) {
         Conversa c = buscar(id);
         Cliente cliente = c.getClienteId() == null ? null : clientes.findById(c.getClienteId()).orElse(null);
         ClienteView cv = null;
@@ -130,8 +132,9 @@ public class ConversaService {
             List<Mensalidade> abertas = mensalidades.findByClienteIdAndStatusOrderByCompetenciaAsc(cliente.getId(),
                     StatusMensalidade.ABERTA);
             BigDecimal total = abertas.stream().map(Mensalidade::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-            cv = new ClienteView(cliente.getId(), cliente.getNome(), cliente.getDocumento(), cliente.getPlaca(),
-                    cliente.getTelefone(), cliente.getValorMensalidade(), abertas.size(), total);
+            boolean gestao = user.papel() != Papel.USER;
+            cv = new ClienteView(cliente.getId(), cliente.getNome(), Documento.mascarar(cliente.getDocumento()), cliente.getPlaca(),
+                    cliente.getValorMensalidade(), gestao ? abertas.size() : null, gestao ? total : null);
         }
         List<PedidoView> ps = pedidos.findByConversaIdOrderByIdDesc(c.getId()).stream()
                 .map(p -> new PedidoView(p.getId(), p.getMotivo(), p.getStatus(), p.getObservacao(), p.getCriadoEm())).toList();

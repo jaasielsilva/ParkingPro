@@ -88,6 +88,11 @@ public class Usuario {
         this.senhaHash = novoHash;
     }
 
+    public void definirAcesso(Papel papel, boolean ativo) {
+        this.papel = papel;
+        this.ativo = ativo;
+    }
+
     public void marcarEmailVerificado() {
         this.emailVerificado = true;
     }

@@ -1,5 +1,6 @@
 package com.jaasielsilva.parkingpro.vaga;
 
+import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
 import com.jaasielsilva.parkingpro.empresa.EmpresaRepository;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
@@ -24,15 +25,18 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Mapa de vagas. Leitura/alteracao de status para qualquer usuario logado; criacao em lote so para ADMIN. */
 @RestController
 @RequestMapping("/api/v1/vagas")
 public class VagaController {
 
-    public record VagaResponse(Long id, Long empresaId, String codigo, StatusVaga status, Long clienteId) {
-        static VagaResponse of(Vaga v) {
-            return new VagaResponse(v.getId(), v.getEmpresaId(), v.getCodigo(), v.getStatus(), v.getClienteId());
+    public record VagaResponse(Long id, Long empresaId, String codigo, StatusVaga status, Long clienteId, String clienteNome) {
+        static VagaResponse of(Vaga v, String clienteNome) {
+            return new VagaResponse(v.getId(), v.getEmpresaId(), v.getCodigo(), v.getStatus(), v.getClienteId(),
+                    clienteNome);
         }
     }
 
@@ -64,7 +68,10 @@ public class VagaController {
         List<Vaga> lista = empresaId == null
                 ? vagas.findAllByOrderByEmpresaIdAscCodigoAsc()
                 : vagas.findByEmpresaIdOrderByCodigoAsc(empresaId);
-        return new MapaResponse(resumo(empresaId), lista.stream().map(VagaResponse::of).toList());
+        Map<Long, String> nomes = clientes.findByIdIn(lista.stream().map(Vaga::getClienteId).filter(Objects::nonNull)
+                .distinct().toList()).stream().collect(Collectors.toMap(Cliente::getId, Cliente::getNome));
+        return new MapaResponse(resumo(empresaId), lista.stream()
+                .map(v -> VagaResponse.of(v, v.getClienteId() == null ? null : nomes.get(v.getClienteId()))).toList());
     }
 
     /** Cria vagas V001, V002... continuando a numeracao existente da empresa. */
@@ -87,11 +94,13 @@ public class VagaController {
     @Transactional
     public VagaResponse alterarStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest req) {
         Vaga v = vagas.findById(id).orElseThrow(() -> BusinessException.notFound("Vaga nao encontrada"));
+        Cliente c = null;
         if (req.clienteId() != null) {
-            clientes.findById(req.clienteId()).orElseThrow(() -> BusinessException.badRequest("Cliente invalido"));
+            c = clientes.findById(req.clienteId()).filter(x -> x.isAtivo() && x.getEmpresaId().equals(v.getEmpresaId()))
+                    .orElseThrow(() -> BusinessException.badRequest("Escolha um cliente ativo deste estacionamento"));
         }
         v.definir(req.status(), req.clienteId());
-        return VagaResponse.of(v);
+        return VagaResponse.of(v, c == null || v.getClienteId() == null ? null : c.getNome());
     }
 
     private ResumoVagas resumo(Long empresaId) {

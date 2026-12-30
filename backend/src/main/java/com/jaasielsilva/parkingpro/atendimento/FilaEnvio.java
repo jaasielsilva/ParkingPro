@@ -55,6 +55,13 @@ public class FilaEnvio {
         this.naPropriaThread = naPropriaThread;
     }
 
+    /** Tira da fila e do historico os envios de uma conversa que vai ser apagada. */
+    public void esquecer(long conversaId) {
+        long tenant = TenantContext.currentOrNone();
+        jdbc.update("DELETE FROM atendimento_envio WHERE tenant_id = ? AND mensagem_id IN "
+                + "(SELECT id FROM atendimento_mensagem WHERE tenant_id = ? AND conversa_id = ?)", tenant, tenant, conversaId);
+    }
+
     /** Grava o envio pendente. Chamar dentro da transacao que gravou a mensagem, com o tenant no TenantContext. */
     public void enfileirar(long mensagemId, String canal, String instancia, String telefone) {
         jdbc.update("INSERT INTO atendimento_envio (tenant_id, mensagem_id, canal, instancia, telefone, proximo_envio_em) "

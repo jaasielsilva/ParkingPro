@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +23,29 @@ public interface PagamentoRepository extends TenantScopedRepository<Pagamento> {
     Optional<Pagamento> findFirstByMensalidadeIdAndStatusOrderByIdDesc(Long mensalidadeId, StatusPagamento status);
 
     long countByStatus(StatusPagamento status);
+
+    List<Pagamento> findByMensalidadeIdOrderByIdDesc(Long mensalidadeId);
+
+    List<Pagamento> findByClienteIdOrderByPagoEmDescIdDesc(Long clienteId);
+
+    /** Dinheiro recebido pelas cobrancas de uma competencia, em qualquer data. */
+    @Query("select coalesce(sum(p.valor), 0) from Pagamento p "
+            + "where p.status = com.jaasielsilva.parkingpro.pagamento.StatusPagamento.CONFIRMADO "
+            + "and p.mensalidadeId in (select m.id from Mensalidade m where m.competencia = :competencia)")
+    BigDecimal somaDaCompetencia(@Param("competencia") LocalDate competencia);
+
+    @Query("select p from Pagamento p "
+            + "where p.status = com.jaasielsilva.parkingpro.pagamento.StatusPagamento.CONFIRMADO "
+            + "and p.mensalidadeId in (select m.id from Mensalidade m where m.competencia = :competencia)")
+    List<Pagamento> confirmadosDaCompetencia(@Param("competencia") LocalDate competencia);
+
+    boolean existsByChaveExterna(String chaveExterna);
+
+    /** Entrada ja registrada a mao com o mesmo valor em data proxima: sinal de que a planilha traz o mesmo dinheiro. */
+    boolean existsByClienteIdAndValorAndOrigemAndStatusAndPagoEmBetween(Long clienteId, BigDecimal valor,
+            OrigemPagamento origem, StatusPagamento status, Instant de, Instant ate);
+
+    List<Pagamento> findByPagoEmGreaterThanEqualAndPagoEmLessThanOrderByPagoEmAscIdAsc(Instant de, Instant ate);
 
     boolean existsByDocumentoInformadoAndValorAndPagoEm(String documento, BigDecimal valor, Instant pagoEm);
 

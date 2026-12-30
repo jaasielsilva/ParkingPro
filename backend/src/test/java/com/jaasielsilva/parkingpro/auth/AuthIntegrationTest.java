@@ -483,7 +483,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
         tenants.save(new Tenant(tenantB, "Empresa B"));
         String emailA = registerAndVerify(email());
         String emailB = email();
-        Usuario b = new Usuario(tenantB, "Usuario B", emailB, encoder.encode(PASSWORD), Papel.USER);
+        Usuario b = new Usuario(tenantB, "Usuario B", emailB, encoder.encode(PASSWORD), Papel.FINANCEIRO);
         b.marcarEmailVerificado();
         usuarios.save(b);
         Tokens a = login(emailA, PASSWORD);
@@ -563,7 +563,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
         long empresaId = json.readTree(mvc.perform(post("/api/v1/empresas").header("Authorization", auth)
                 .contentType(MediaType.APPLICATION_JSON).content(body("nome", "Paginado")))
                 .andReturn().getResponse().getContentAsString()).path("id").asLong();
-        String[][] pessoas = {{"Ana", "11111111111"}, {"Bruno", "22222222222"}, {"Zeca 100%", "33333333333"}};
+        String[][] pessoas = {{"Ana", "11144477735"}, {"Bruno", "22255588846"}, {"Zeca 100%", "33333300087"}};
         for (String[] p : pessoas) {
             mvc.perform(post("/api/v1/clientes").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"empresaId\":" + empresaId + ",\"nome\":\"" + p[0] + "\",\"documento\":\"" + p[1]
@@ -606,7 +606,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
         long empresaId = json.readTree(mvc.perform(post("/api/v1/empresas").header("Authorization", auth)
                 .contentType(MediaType.APPLICATION_JSON).content(body("nome", "Com Recibo")))
                 .andReturn().getResponse().getContentAsString()).path("id").asLong();
-        String cliente = "{\"empresaId\":" + empresaId + ",\"nome\":\"Rita\",\"documento\":\"44444444444\","
+        String cliente = "{\"empresaId\":" + empresaId + ",\"nome\":\"Rita\",\"documento\":\"52998224725\","
                 + "\"valorMensalidade\":150.00,\"diaVencimento\":5,\"email\":\"%s\"}";
         mvc.perform(post("/api/v1/clientes").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
                 .content(cliente.formatted("nao-e-email"))).andExpect(status().isBadRequest());

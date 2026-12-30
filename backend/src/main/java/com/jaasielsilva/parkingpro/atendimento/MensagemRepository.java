@@ -11,5 +11,7 @@ public interface MensagemRepository extends TenantScopedRepository<Mensagem> {
     /** As ultimas 200 da conversa, da mais nova para a mais antiga (a tela inverte). */
     List<Mensagem> findTop200ByConversaIdOrderByIdDesc(Long conversaId);
 
+    List<Mensagem> findByConversaIdOrderByIdAsc(Long conversaId);
+
     List<Mensagem> findByConversaIdAndIdGreaterThanOrderByIdAsc(Long conversaId, Long depoisDe);
 }

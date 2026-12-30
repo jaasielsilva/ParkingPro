@@ -129,8 +129,8 @@ public class AtendimentoController {
     }
 
     @GetMapping("/conversas/{id}")
-    public ConversaService.Detalhe conversa(@PathVariable Long id) {
-        return conversas.detalhe(id);
+    public ConversaService.Detalhe conversa(@PathVariable Long id, @AuthenticationPrincipal AuthPrincipal user) {
+        return conversas.detalhe(id, user);
     }
 
     @GetMapping("/conversas/{id}/mensagens")

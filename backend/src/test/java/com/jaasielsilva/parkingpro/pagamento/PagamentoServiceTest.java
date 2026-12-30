@@ -8,6 +8,7 @@ import com.jaasielsilva.parkingpro.mail.ComprovanteMailer;
 import com.jaasielsilva.parkingpro.mensalidade.Mensalidade;
 import com.jaasielsilva.parkingpro.mensalidade.MensalidadeRepository;
 import com.jaasielsilva.parkingpro.mensalidade.StatusMensalidade;
+import com.jaasielsilva.parkingpro.notificacao.NotificacaoService;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
 import com.jaasielsilva.parkingpro.user.Papel;
@@ -19,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PagamentoServiceTest {
@@ -37,9 +40,10 @@ class PagamentoServiceTest {
     private final AuditService audit = mock(AuditService.class);
     private final EmpresaRepository empresas = mock(EmpresaRepository.class);
     private final ComprovanteMailer comprovantes = mock(ComprovanteMailer.class);
+    private final NotificacaoService notificacoes = mock(NotificacaoService.class);
     private final PagamentoService service =
-            new PagamentoService(pagamentos, mensalidades, clientes, audit, empresas, comprovantes);
-    private final AuthPrincipal user = new AuthPrincipal(1L, "a@a.com", Papel.USER, 7L, UUID.randomUUID());
+            new PagamentoService(pagamentos, mensalidades, clientes, audit, empresas, comprovantes, notificacoes);
+    private final AuthPrincipal user = new AuthPrincipal(1L, "a@a.com", Papel.FINANCEIRO, 7L, UUID.randomUUID());
 
     private Cliente cliente;
     private Mensalidade mensalidade;
@@ -65,6 +69,7 @@ class PagamentoServiceTest {
         verify(pagamentos).save(p.capture());
         assertThat(p.getValue().getStatus()).isEqualTo(StatusPagamento.CONFIRMADO);
         assertThat(p.getValue().getOrigem()).isEqualTo(OrigemPagamento.PLANILHA);
+        verifyNoInteractions(notificacoes);
     }
 
     @Test
@@ -74,6 +79,14 @@ class PagamentoServiceTest {
         assertThat(r.baixados()).isZero();
         assertThat(r.emConferencia()).isEqualTo(1);
         assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+    }
+
+    @Test
+    void conferenciaAvisaFinanceiroEAdminMenosQuemImportou() {
+        service.conciliar("12345678909;149,00;10/12/2026\n99999999999;150,00;10/12/2026", user);
+
+        verify(notificacoes).avisar(eq(Set.of(Papel.ADMIN, Papel.FINANCEIRO)), eq(1L), eq("2 pagamentos para conferir"), any(),
+                eq("/cobrancas/pagamentos"));
     }
 
     @Test
@@ -128,6 +141,71 @@ class PagamentoServiceTest {
         Pagamento p = new Pagamento(new BigDecimal("10.00"), java.time.Instant.now(), OrigemPagamento.PLANILHA,
                 StatusPagamento.CONFIRMADO, null, null, 1L);
 
-        assertThatThrownBy(() -> p.confirmar("x")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> p.confirmar("x", null)).isInstanceOf(BusinessException.class);
+    }
+
+    private Pagamento emConferencia(String valor, String documento) {
+        Pagamento p = new Pagamento(new BigDecimal(valor), java.time.Instant.now(), OrigemPagamento.PLANILHA,
+                StatusPagamento.EM_CONFERENCIA, documento, null, 1L);
+        when(pagamentos.findById(5L)).thenReturn(Optional.of(p));
+        when(mensalidades.findById(9L)).thenReturn(Optional.of(mensalidade));
+        when(clientes.findById(1L)).thenReturn(Optional.of(cliente));
+        return p;
+    }
+
+    @Test
+    void conferenciaComValorDiferenteExigeMotivoEGuardaADiferenca() {
+        Pagamento p = emConferencia("145.50", "12345678909");
+
+        assertThatThrownBy(() -> service.confirmar(5L, 9L, "  ", user)).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("diferente");
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+        assertThat(p.getStatus()).isEqualTo(StatusPagamento.EM_CONFERENCIA);
+
+        service.confirmar(5L, 9L, "Desconto combinado", user);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.PAGA);
+        assertThat(p.getAjuste()).isEqualByComparingTo("-4.50");
+        assertThat(p.getObservacao()).isEqualTo("Desconto combinado");
+    }
+
+    @Test
+    void conferenciaDeOutroPagadorExigeMotivo() {
+        emConferencia("150.00", "98765432100");
+
+        assertThatThrownBy(() -> service.confirmar(5L, 9L, null, user)).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("documento");
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+    }
+
+    @Test
+    void conferenciaComValorEPagadorIguaisNaoPedeMotivo() {
+        Pagamento p = emConferencia("150.00", "12345678909");
+
+        service.confirmar(5L, 9L, null, user);
+
+        assertThat(p.getStatus()).isEqualTo(StatusPagamento.CONFIRMADO);
+        assertThat(p.getAjuste()).isNull();
+    }
+
+    @Test
+    void planilhaComBaixaManualRecenteVaiParaConferenciaEmVezDeQuitarOutroMes() {
+        when(pagamentos.existsByClienteIdAndValorAndOrigemAndStatusAndPagoEmBetween(any(), any(),
+                eq(OrigemPagamento.MANUAL), eq(StatusPagamento.CONFIRMADO), any(), any())).thenReturn(true);
+
+        var r = service.conciliar("12345678909;150,00;10/12/2026", user);
+
+        assertThat(r.baixados()).isZero();
+        assertThat(r.emConferencia()).isEqualTo(1);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
+    }
+
+    @Test
+    void baixaManualComDataFuturaERecusada() {
+        when(mensalidades.findById(9L)).thenReturn(Optional.of(mensalidade));
+        when(clientes.findById(1L)).thenReturn(Optional.of(cliente));
+
+        assertThatThrownBy(() -> service.baixaManual(9L, com.jaasielsilva.parkingpro.shared.Fuso.hoje().plusDays(1), user))
+                .isInstanceOf(BusinessException.class);
+        assertThat(mensalidade.getStatus()).isEqualTo(StatusMensalidade.ABERTA);
     }
 }

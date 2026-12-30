@@ -19,3 +19,7 @@ GRANT UPDATE ON OBJECT::dbo.tenant_id_seq TO [$(APP_DB_USER)];
 -- A aplicacao nao pode mexer no controle de scripts nem reescrever/apagar a auditoria.
 DENY INSERT, UPDATE, DELETE ON OBJECT::dbo.schema_version TO [$(APP_DB_USER)];
 DENY UPDATE, DELETE ON OBJECT::dbo.evento_auditoria TO [$(APP_DB_USER)];
+
+-- Registro financeiro nao se apaga (guarda fiscal): correcao e por rejeicao na conferencia ou cancelamento.
+DENY DELETE ON OBJECT::dbo.pagamento TO [$(APP_DB_USER)];
+DENY DELETE ON OBJECT::dbo.mensalidade TO [$(APP_DB_USER)];

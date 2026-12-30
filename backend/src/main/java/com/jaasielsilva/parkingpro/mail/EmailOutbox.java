@@ -28,4 +28,10 @@ public class EmailOutbox {
         jdbc.update("INSERT INTO dbo.email_outbox (tenant_id, destinatario, assunto, corpo) VALUES (?, ?, ?, ?)",
                 tenantId, destinatario, assunto, cipher.encrypt(corpo.getBytes(StandardCharsets.UTF_8)));
     }
+
+    /** Pedido de eliminacao do titular: tira da fila e do historico os e-mails da conta para este endereco. */
+    @Transactional
+    public void apagarDestinatario(Long tenantId, String destinatario) {
+        jdbc.update("DELETE FROM dbo.email_outbox WHERE tenant_id = ? AND destinatario = ?", tenantId, destinatario);
+    }
 }

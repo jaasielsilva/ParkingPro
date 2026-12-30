@@ -29,5 +29,17 @@ public enum TipoEvento {
     ATENDIMENTO_TOKEN_GERADO,
     ATENDIMENTO_WHATSAPP_CONECTADO,
     ATENDIMENTO_WHATSAPP_DESCONECTADO,
-    COMPROVANTE_REENVIADO
+    COMPROVANTE_REENVIADO,
+    /** Cadastro de mensalista: registrar so o id e os NOMES dos campos alterados, nunca os valores. */
+    CLIENTE_CADASTRADO,
+    CLIENTE_ALTERADO,
+    /** Alguem abriu a ficha com documento e contato completos (nas listas eles saem mascarados). */
+    CLIENTE_DADOS_CONSULTADOS,
+    /** Pedido do titular: placa, telefone e e-mail apagados. */
+    CLIENTE_CONTATOS_ELIMINADOS,
+    MENSALIDADES_GERADAS,
+    MENSALIDADE_CANCELADA,
+    DADOS_EXPORTADOS,
+    EQUIPE_CONVITE,
+    EQUIPE_ALTERADA
 }

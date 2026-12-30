@@ -60,4 +60,11 @@ class PlanilhaParserTest {
         assertThat(r.linhas()).hasSize(PlanilhaParser.MAX_LINHAS);
         assertThat(r.erros()).hasSize(1);
     }
+
+    @Test
+    void linhaSemDataViraErroEmVezDeAssumirHoje() {
+        var r = PlanilhaParser.ler("52998224725;150,00\n52998224725;150,00;\n");
+        assertThat(r.linhas()).isEmpty();
+        assertThat(r.erros()).extracting(PlanilhaParser.Erro::motivo).containsOnly("Informe a data do pagamento (dd/MM/aaaa)");
+    }
 }

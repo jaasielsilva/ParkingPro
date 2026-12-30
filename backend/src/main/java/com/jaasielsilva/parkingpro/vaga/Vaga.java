@@ -44,6 +44,12 @@ public class Vaga extends TenantScopedEntity {
         this.clienteId = status == StatusVaga.LIVRE ? null : clienteId;
     }
 
+    /** Vaga ocupada pelo mensalista. */
+    public Vaga comCliente(Long clienteId) {
+        definir(StatusVaga.OCUPADA, clienteId);
+        return this;
+    }
+
     public Long getId() { return id; }
     public Long getEmpresaId() { return empresaId; }
     public String getCodigo() { return codigo; }

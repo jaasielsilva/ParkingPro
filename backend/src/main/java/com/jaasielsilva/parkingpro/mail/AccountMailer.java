@@ -42,6 +42,15 @@ public class AccountMailer {
                         + "\n\nSe voce nao pediu isso, ignore esta mensagem: sua senha continua a mesma.");
     }
 
+    @Async
+    public void sendInvite(String to, String nome, String token) {
+        safe(to, "Seu acesso ao ParkingPro",
+                "Ola, " + nome + "!\n\nVoce foi convidado para a equipe no ParkingPro. Crie sua senha pelo link abaixo "
+                        + "(vale por 48 horas, uso unico):\n"
+                        + link("/redefinir-senha", token)
+                        + "\n\nSe voce nao esperava este convite, ignore esta mensagem.");
+    }
+
     private String link(String path, String token) {
         return baseUrl + path + "?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
     }

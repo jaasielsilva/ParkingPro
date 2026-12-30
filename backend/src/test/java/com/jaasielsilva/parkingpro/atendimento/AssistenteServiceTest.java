@@ -2,6 +2,8 @@ package com.jaasielsilva.parkingpro.atendimento;
 
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
+import com.jaasielsilva.parkingpro.notificacao.NotificacaoService;
+import com.jaasielsilva.parkingpro.user.Papel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -12,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,6 +24,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Fluxo do bot sem banco: o que responde, o que grava e quando fica quieto. */
@@ -35,7 +39,9 @@ class AssistenteServiceTest {
     private final ClienteRepository clientes = mock(ClienteRepository.class);
     private final FilaEnvio fila = mock(FilaEnvio.class);
     private final TravaContato trava = mock(TravaContato.class);
-    private final AssistenteService bot = new AssistenteService(configs, conversas, mensagens, pedidos, clientes, fila, trava);
+    private final NotificacaoService notificacoes = mock(NotificacaoService.class);
+    private final AssistenteService bot =
+            new AssistenteService(configs, conversas, mensagens, pedidos, clientes, fila, trava, notificacoes);
 
     private final List<Mensagem> gravadas = new ArrayList<>();
     private final AtomicLong ids = new AtomicLong(100);
@@ -101,6 +107,7 @@ class AssistenteServiceTest {
         assertThat(p.getValue().getStatus()).isEqualTo(StatusPedido.NOVO);
         assertThat(conversa.getEstado()).isEqualTo(EstadoConversa.FINALIZADO);
         assertThat(ultimaResposta()).contains("Anotado");
+        verify(notificacoes).avisar(eq(Set.of(Papel.values())), eq(null), eq("Novo pedido no atendimento"), any(), eq("/atendimento"));
     }
 
     @Test
@@ -153,6 +160,7 @@ class AssistenteServiceTest {
         enviar("De novo, quero falar sobre a vaga");
         verify(pedidos, never()).save(any());
         assertThat(ultimaResposta()).contains("pedido seu em aberto");
+        verifyNoInteractions(notificacoes);
     }
 
     @Test

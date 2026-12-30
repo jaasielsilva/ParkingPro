@@ -12,6 +12,11 @@ public interface VagaRepository extends TenantScopedRepository<Vaga> {
 
     List<Vaga> findAllByOrderByEmpresaIdAscCodigoAsc();
 
+    List<Vaga> findByClienteId(Long clienteId);
+
+    @Query("select v.empresaId, v.status, count(v) from Vaga v group by v.empresaId, v.status")
+    List<Object[]> contarPorEmpresaEStatus();
+
     long countByEmpresaId(Long empresaId);
 
     @Query("select v.status, count(v) from Vaga v where (:empresaId is null or v.empresaId = :empresaId) group by v.status")

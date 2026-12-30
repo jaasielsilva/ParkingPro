@@ -42,6 +42,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Corpo da requisicao invalido", List.of());
     }
 
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiError> rotaInexistente(Exception ex) {
+        return build(HttpStatus.NOT_FOUND, "Recurso nao encontrado", List.of());
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> denied(AccessDeniedException ex) {
         return build(HttpStatus.FORBIDDEN, "Acesso negado", List.of());

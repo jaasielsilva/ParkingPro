@@ -12,6 +12,7 @@ import com.jaasielsilva.parkingpro.pagamento.PagamentoRepository;
 import com.jaasielsilva.parkingpro.pagamento.StatusPagamento;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
+import com.jaasielsilva.parkingpro.shared.Documento;
 import com.jaasielsilva.parkingpro.shared.Fuso;
 import com.jaasielsilva.parkingpro.vaga.StatusVaga;
 import com.jaasielsilva.parkingpro.vaga.Vaga;
@@ -95,13 +96,14 @@ public class DemoDataController {
             }
             vagas.saveAll(novas);
             for (int i = 0; i < 8; i++, seq++) {
-                String documento = String.format("%011d", 10_000_000_000L + seq * 7_919L);
+                String documento = Documento.cpfFicticio(100_000_000L + seq * 7_919L);
                 Cliente c = clientes.save(new Cliente(empresa.getId(), NOMES[seq % NOMES.length], documento,
                         String.format("DEM%d%02d%d", seq % 10, seq, (seq * 3) % 10), null, perfil.mensalidade(),
                         1 + (seq % 28)));
                 totalClientes++;
                 Mensalidade m = mensalidades.save(new Mensalidade(empresa.getId(), c.getId(), mes.atDay(1),
                         c.getValorMensalidade(), mes.atDay(Math.min(c.getDiaVencimento(), 28))));
+                vagas.save(novas.get(i).comCliente(c.getId()));
                 if (i < 6) { // 6 de 8 pagaram, em dias recentes
                     Instant pagoEm = Fuso.inicioDoDia(hoje.minusDays(seq % 5)).plusSeconds(36_000L + seq * 600L);
                     m.baixar(pagoEm);
@@ -114,9 +116,13 @@ public class DemoDataController {
         }
         // Dois pagamentos de planilha que nao bateram: aparecem em "aguardando conferencia".
         pagamentos.save(new Pagamento(new BigDecimal("150.00"), Fuso.inicioDoDia(hoje), OrigemPagamento.PLANILHA,
-                StatusPagamento.EM_CONFERENCIA, "99999999999", "Documento nao cadastrado", user.userId()));
-        pagamentos.save(new Pagamento(new BigDecimal("175.50"), Fuso.inicioDoDia(hoje), OrigemPagamento.PLANILHA,
-                StatusPagamento.EM_CONFERENCIA, "10000000000", "Valor diferente da mensalidade", user.userId()));
+                StatusPagamento.EM_CONFERENCIA, Documento.cpfFicticio(987_654_321L), "Documento nao cadastrado", user.userId()));
+        Cliente devedor = clientes.findByDocumento(Documento.cpfFicticio(100_000_000L + 14 * 7_919L)).orElseThrow();
+        Pagamento diferente = new Pagamento(new BigDecimal("175.50"), Fuso.inicioDoDia(hoje), OrigemPagamento.PLANILHA,
+                StatusPagamento.EM_CONFERENCIA, devedor.getDocumento(), "Sem mensalidade em aberto no valor de R$ 175.50",
+                user.userId());
+        diferente.vincular(devedor.getEmpresaId(), devedor.getId(), null);
+        pagamentos.save(diferente);
         return Map.of("empresas", PERFIS.size(), "vagas", 200, "clientes", totalClientes);
     }
 }

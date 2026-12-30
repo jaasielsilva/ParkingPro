@@ -81,6 +81,18 @@ public class Cliente extends TenantScopedEntity {
         this.ativo = ativo;
     }
 
+    /** Correcao pedida pelo titular ou erro de digitacao. Quem chama valida e confere a unicidade. */
+    public void corrigirDocumento(String documento) {
+        this.documento = documento;
+    }
+
+    public void eliminarContatos() {
+        this.placa = null;
+        this.telefone = null;
+        this.email = null;
+        this.ativo = false;
+    }
+
     public void definirEmail(String email) {
         this.email = email;
     }

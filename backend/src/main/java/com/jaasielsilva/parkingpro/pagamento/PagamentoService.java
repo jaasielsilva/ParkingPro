@@ -11,9 +11,12 @@ import com.jaasielsilva.parkingpro.mail.ComprovanteMailer;
 import com.jaasielsilva.parkingpro.mensalidade.Mensalidade;
 import com.jaasielsilva.parkingpro.mensalidade.MensalidadeRepository;
 import com.jaasielsilva.parkingpro.mensalidade.StatusMensalidade;
+import com.jaasielsilva.parkingpro.notificacao.NotificacaoService;
 import com.jaasielsilva.parkingpro.security.AuthPrincipal;
 import com.jaasielsilva.parkingpro.shared.BusinessException;
 import com.jaasielsilva.parkingpro.shared.Fuso;
+import com.jaasielsilva.parkingpro.shared.Hashing;
+import com.jaasielsilva.parkingpro.user.Papel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +26,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Regras de baixa de pagamento: manual, por planilha (reconhecimento automatico) e conferencia dos nao reconhecidos. */
 @Service
@@ -35,22 +39,26 @@ public class PagamentoService {
                               BigDecimal valorBaixado, List<ErroLinha> erros) {
     }
 
+    private static final int DIAS_POSSIVEL_REPETICAO = 5;
+
     private final PagamentoRepository pagamentos;
     private final MensalidadeRepository mensalidades;
     private final ClienteRepository clientes;
     private final AuditService audit;
     private final EmpresaRepository empresas;
     private final ComprovanteMailer comprovantes;
+    private final NotificacaoService notificacoes;
 
     public PagamentoService(PagamentoRepository pagamentos, MensalidadeRepository mensalidades,
                             ClienteRepository clientes, AuditService audit, EmpresaRepository empresas,
-                            ComprovanteMailer comprovantes) {
+                            ComprovanteMailer comprovantes, NotificacaoService notificacoes) {
         this.pagamentos = pagamentos;
         this.mensalidades = mensalidades;
         this.clientes = clientes;
         this.audit = audit;
         this.empresas = empresas;
         this.comprovantes = comprovantes;
+        this.notificacoes = notificacoes;
     }
 
     /** Baixa manual de uma mensalidade em aberto, pelo valor cobrado. */
@@ -59,6 +67,9 @@ public class PagamentoService {
         Mensalidade m = mensalidades.findById(mensalidadeId)
                 .orElseThrow(() -> BusinessException.notFound("Mensalidade nao encontrada"));
         Cliente c = clientes.findById(m.getClienteId()).orElseThrow(() -> BusinessException.notFound("Cliente nao encontrado"));
+        if (data != null && data.isAfter(Fuso.hoje())) {
+            throw BusinessException.badRequest("A data do pagamento nao pode ser futura");
+        }
         Instant pagoEm = data == null ? Instant.now() : Fuso.inicioDoDia(data);
         m.baixar(pagoEm);
         Pagamento p = new Pagamento(m.getValor(), pagoEm, OrigemPagamento.MANUAL, StatusPagamento.CONFIRMADO,
@@ -80,7 +91,10 @@ public class PagamentoService {
         BigDecimal total = BigDecimal.ZERO;
         for (PlanilhaParser.Linha l : lida.linhas()) {
             Instant pagoEm = Fuso.inicioDoDia(l.data());
-            if (pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(l.documento(), l.valor(), pagoEm)) {
+            // Resumo (hash) da linha: a chave nao pode espalhar o documento por mais uma coluna.
+            String chave = "planilha:" + Hashing.sha256Hex(l.documento() + ":" + l.valor().toPlainString() + ":" + l.data());
+            if (pagamentos.existsByChaveExterna(chave)
+                    || pagamentos.existsByDocumentoInformadoAndValorAndPagoEm(l.documento(), l.valor(), pagoEm)) {
                 duplicados++;
                 continue;
             }
@@ -88,11 +102,12 @@ public class PagamentoService {
             Optional<Mensalidade> alvo = cliente.filter(Cliente::isAtivo).flatMap(c -> mensalidades
                     .findByClienteIdAndStatusOrderByCompetenciaAsc(c.getId(), StatusMensalidade.ABERTA).stream()
                     .filter(m -> m.getValor().compareTo(l.valor()) == 0).findFirst());
-            if (alvo.isPresent()) {
+            boolean repetido = cliente.map(c -> jaBaixadoAMao(c, l.valor(), l.data())).orElse(false);
+            if (alvo.isPresent() && !repetido) {
                 Mensalidade m = alvo.get();
                 m.baixar(pagoEm);
                 Pagamento p = new Pagamento(l.valor(), pagoEm, OrigemPagamento.PLANILHA, StatusPagamento.CONFIRMADO,
-                        l.documento(), null, user.userId());
+                        l.documento(), null, user.userId()).comChave(chave);
                 p.vincular(m.getEmpresaId(), m.getClienteId(), m.getId());
                 pagamentos.save(p);
                 emitirComprovante(user, cliente.get(), m, p);
@@ -100,7 +115,8 @@ public class PagamentoService {
                 total = total.add(l.valor());
             } else {
                 Pagamento p = new Pagamento(l.valor(), pagoEm, OrigemPagamento.PLANILHA, StatusPagamento.EM_CONFERENCIA,
-                        l.documento(), motivo(cliente, l.valor()), user.userId());
+                        l.documento(), repetido ? "Possivel repeticao: ja ha baixa manual deste valor em data proxima"
+                        : motivo(cliente, l.valor()), user.userId()).comChave(chave);
                 cliente.ifPresent(c -> p.vincular(c.getEmpresaId(), c.getId(), null));
                 pagamentos.save(p);
                 conferencia++;
@@ -108,21 +124,50 @@ public class PagamentoService {
         }
         registrar(TipoEvento.CONCILIACAO_IMPORTADA, user, "linhas=" + lida.linhas().size() + " baixados=" + baixados
                 + " conferencia=" + conferencia + " duplicados=" + duplicados + " erros=" + lida.erros().size());
+        if (conferencia > 0) {
+            notificacoes.avisar(Set.of(Papel.ADMIN, Papel.FINANCEIRO), user.userId(),
+                    conferencia == 1 ? "1 pagamento para conferir" : conferencia + " pagamentos para conferir",
+                    "A importação da planilha deixou pagamentos sem baixa automática.", "/cobrancas/pagamentos");
+        }
         return new Conciliacao(lida.linhas().size(), baixados, conferencia, duplicados, total,
                 lida.erros().stream().map(e -> new ErroLinha(e.linha(), e.motivo())).toList());
     }
 
-    /** Operador confirma um pagamento em conferencia, escolhendo a mensalidade que ele quita. */
+    private boolean jaBaixadoAMao(Cliente c, BigDecimal valor, LocalDate data) {
+        return pagamentos.existsByClienteIdAndValorAndOrigemAndStatusAndPagoEmBetween(c.getId(), valor,
+                OrigemPagamento.MANUAL, StatusPagamento.CONFIRMADO, Fuso.inicioDoDia(data.minusDays(DIAS_POSSIVEL_REPETICAO)),
+                Fuso.inicioDoDia(data.plusDays(DIAS_POSSIVEL_REPETICAO + 1L)));
+    }
+
+    /**
+     * Confirma um pagamento em conferencia, escolhendo a mensalidade que ele quita. Valor ou pagador diferente da
+     * mensalidade so passa com motivo, que fica gravado no pagamento e sinalizado na auditoria.
+     */
     @Transactional
-    public Pagamento confirmar(Long pagamentoId, Long mensalidadeId, AuthPrincipal user) {
+    public Pagamento confirmar(Long pagamentoId, Long mensalidadeId, String motivo, AuthPrincipal user) {
         Pagamento p = pagamentos.findById(pagamentoId).orElseThrow(() -> BusinessException.notFound("Pagamento nao encontrado"));
         Mensalidade m = mensalidades.findById(mensalidadeId)
                 .orElseThrow(() -> BusinessException.badRequest("Mensalidade invalida"));
-        p.confirmar("Conferido manualmente");
+        Cliente c = clientes.findById(m.getClienteId()).orElseThrow(() -> BusinessException.notFound("Cliente nao encontrado"));
+        BigDecimal ajuste = p.getValor().subtract(m.getValor());
+        // Ja reconhecido na importacao continua sendo o pagador, mesmo que o documento do cadastro tenha sido corrigido depois.
+        boolean reconhecido = p.getClienteId() != null && p.getClienteId().equals(m.getClienteId());
+        boolean outroPagador = !reconhecido && p.getDocumentoInformado() != null
+                && !p.getDocumentoInformado().equals(c.getDocumento());
+        boolean semMotivo = motivo == null || motivo.isBlank();
+        if (semMotivo && ajuste.signum() != 0) {
+            throw BusinessException.badRequest("O valor pago (R$ " + p.getValor().toPlainString() + ") e diferente da mensalidade (R$ "
+                    + m.getValor().toPlainString() + "). Informe o motivo para aceitar a diferenca");
+        }
+        if (semMotivo && outroPagador) {
+            throw BusinessException.badRequest("O documento do pagamento nao e o do cliente. Informe o motivo para continuar");
+        }
+        p.confirmar(semMotivo ? "Conferido manualmente" : motivo.trim(), ajuste);
         m.baixar(p.getPagoEm());
         p.vincular(m.getEmpresaId(), m.getClienteId(), m.getId());
-        clientes.findById(m.getClienteId()).ifPresent(c -> emitirComprovante(user, c, m, p));
-        registrar(TipoEvento.PAGAMENTO_CONFERIDO, user, "confirmado pagamento=" + p.getId() + " mensalidade=" + m.getId());
+        emitirComprovante(user, c, m, p);
+        registrar(TipoEvento.PAGAMENTO_CONFERIDO, user, "confirmado pagamento=" + p.getId() + " mensalidade=" + m.getId()
+                + " ajuste=" + ajuste.toPlainString() + " outroPagador=" + outroPagador);
         return p;
     }
 
