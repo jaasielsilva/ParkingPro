@@ -121,7 +121,7 @@ public class PagamentoService {
             // distingue pagamentos iguais; duas importacoes simultaneas geram a mesma chave e o banco recusa a segunda.
             long ordem = iguais.rejeitados() + vista;
             String chave = "planilha:" + Hashing.sha256Hex(ordem == 1 ? linha : linha + ":" + ordem);
-            Optional<Cliente> cliente = clientes.findByDocumento(l.documento());
+            Optional<Cliente> cliente = clientes.findByDocumentoAndExcluidoEmIsNull(l.documento());
             Optional<Mensalidade> alvo = cliente.filter(Cliente::isAtivo).flatMap(c -> mensalidades
                     .findByClienteIdAndStatusOrderByCompetenciaAsc(c.getId(), StatusMensalidade.ABERTA).stream()
                     .filter(m -> m.getValor().compareTo(l.valor()) == 0).findFirst());

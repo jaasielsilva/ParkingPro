@@ -115,7 +115,7 @@
             <td data-label="Cliente">
               <a class="pp-link" [routerLink]="['/cobrancas', m.id]">{{ m.clienteNome }}</a>
             </td>
-            <td data-label="Estacionamento">{{ nomeEmpresa(m.empresaId) }}</td>
+            <td data-label="Estacionamento">{{ m.empresaNome ?? '—' }}</td>
             @if (todosOsMeses()) {
               <td data-label="Mês">{{ nomeDaCompetencia(m.competencia) }}</td>
             }

@@ -23,3 +23,9 @@ DENY UPDATE, DELETE ON OBJECT::dbo.evento_auditoria TO [$(APP_DB_USER)];
 -- Registro financeiro nao se apaga (guarda fiscal): correcao e por rejeicao na conferencia ou cancelamento.
 DENY DELETE ON OBJECT::dbo.pagamento TO [$(APP_DB_USER)];
 DENY DELETE ON OBJECT::dbo.mensalidade TO [$(APP_DB_USER)];
+
+-- Cadastro sai do ar por exclusao logica (excluido_em) e pessoa por desativacao: nenhum codigo apaga estas linhas.
+DENY DELETE ON OBJECT::dbo.cliente TO [$(APP_DB_USER)];
+DENY DELETE ON OBJECT::dbo.empresa TO [$(APP_DB_USER)];
+DENY DELETE ON OBJECT::dbo.vaga TO [$(APP_DB_USER)];
+DENY DELETE ON OBJECT::dbo.usuario TO [$(APP_DB_USER)];

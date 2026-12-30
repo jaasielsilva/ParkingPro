@@ -2,6 +2,8 @@ package com.jaasielsilva.parkingpro.atendimento;
 
 import com.jaasielsilva.parkingpro.atendimento.canal.CanaisWhatsApp;
 import com.jaasielsilva.parkingpro.atendimento.canal.CanalWhatsApp;
+import com.jaasielsilva.parkingpro.audit.AuditService;
+import com.jaasielsilva.parkingpro.audit.TipoEvento;
 import com.jaasielsilva.parkingpro.cliente.Cliente;
 import com.jaasielsilva.parkingpro.cliente.ClienteRepository;
 import com.jaasielsilva.parkingpro.mensalidade.Mensalidade;
@@ -81,11 +83,12 @@ public class ConversaService {
     private final FilaEnvio fila;
     private final TravaContato trava;
     private final EntityManager em;
+    private final AuditService audit;
 
     public ConversaService(ConversaRepository conversas, MensagemRepository mensagens, PedidoRepository pedidos,
                            ClienteRepository clientes, MensalidadeRepository mensalidades, AtendimentoConfigRepository configs,
                            UsuarioRepository usuarios, CanaisWhatsApp canais, FilaEnvio fila, TravaContato trava,
-                           EntityManager em) {
+                           EntityManager em, AuditService audit) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.pedidos = pedidos;
@@ -97,6 +100,7 @@ public class ConversaService {
         this.fila = fila;
         this.trava = trava;
         this.em = em;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -128,7 +132,8 @@ public class ConversaService {
         Conversa c = buscar(id);
         Cliente cliente = c.getClienteId() == null ? null : clientes.findById(c.getClienteId()).orElse(null);
         ClienteView cv = null;
-        if (cliente != null) {
+        // Excluido: a conversa mantem o nome (historico), mas nao mostra o cadastro.
+        if (cliente != null && !cliente.isExcluido()) {
             List<Mensalidade> abertas = mensalidades.findByClienteIdAndStatusOrderByCompetenciaAsc(cliente.getId(),
                     StatusMensalidade.ABERTA);
             BigDecimal total = abertas.stream().map(Mensalidade::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -175,6 +180,7 @@ public class ConversaService {
             pedidos.findByConversaIdAndStatusNot(c.getId(), StatusPedido.RESOLVIDO).stream()
                     .filter(p -> p.getStatus() == StatusPedido.NOVO)
                     .forEach(p -> p.atualizar(StatusPedido.EM_ATENDIMENTO, p.getObservacao()));
+            registrar(TipoEvento.ATENDIMENTO_CONVERSA_ASSUMIDA, user, "conversa=" + id);
         }
         c.marcarLida();
         return resumo(c, nomeCliente(c));
@@ -201,11 +207,12 @@ public class ConversaService {
         c.registrar(m);
         c.marcarLida();
         fila.enfileirar(m.getId(), config.getCanal(), config.getInstancia(), c.getTelefone());
+        registrar(TipoEvento.ATENDIMENTO_MENSAGEM_ENVIADA, user, "conversa=" + id + " mensagem=" + m.getId());
         return new Acao<>(MensagemView.of(m), true);
     }
 
     @Transactional
-    public Acao<Resumo> finalizar(Long id) {
+    public Acao<Resumo> finalizar(Long id, AuthPrincipal user) {
         Conversa c = travada(id);
         boolean enviar = false;
         if (c.getSituacao() != SituacaoConversa.FINALIZADA) {
@@ -220,9 +227,15 @@ public class ConversaService {
             c.finalizar();
             pedidos.findByConversaIdAndStatusNot(c.getId(), StatusPedido.RESOLVIDO)
                     .forEach(p -> p.atualizar(StatusPedido.RESOLVIDO, p.getObservacao()));
+            registrar(TipoEvento.ATENDIMENTO_CONVERSA_FINALIZADA, user, "conversa=" + id);
         }
         c.marcarLida();
         return new Acao<>(resumo(c, nomeCliente(c)), enviar);
+    }
+
+    /** So ids: o texto da conversa nunca vai para a auditoria. */
+    private void registrar(TipoEvento tipo, AuthPrincipal user, String detalhe) {
+        audit.sucesso(tipo, user.userId(), user.tenantId(), detalhe);
     }
 
     /** Acorda a fila de envio; chamar depois do commit. */

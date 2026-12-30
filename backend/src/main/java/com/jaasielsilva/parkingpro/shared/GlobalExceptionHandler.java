@@ -1,5 +1,7 @@
 package com.jaasielsilva.parkingpro.shared;
 
+import com.jaasielsilva.parkingpro.audit.AcessoNegadoAuditor;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -10,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.List;
 
@@ -17,6 +20,12 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final AcessoNegadoAuditor acessoNegado;
+
+    public GlobalExceptionHandler(AcessoNegadoAuditor acessoNegado) {
+        this.acessoNegado = acessoNegado;
+    }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiError> business(BusinessException ex) {
@@ -42,13 +51,21 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Corpo da requisicao invalido", List.of());
     }
 
+    /** Filtro com valor que nao existe (data, situacao, numero): erro de quem chamou, nao do servidor. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> parametroInvalido(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Parametro invalido: " + ex.getName(), List.of());
+    }
+
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
     public ResponseEntity<ApiError> rotaInexistente(Exception ex) {
         return build(HttpStatus.NOT_FOUND, "Recurso nao encontrado", List.of());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiError> denied(AccessDeniedException ex) {
+    public ResponseEntity<ApiError> denied(AccessDeniedException ex, HttpServletRequest request) {
+        // @PreAuthorize termina aqui; regra por URL termina no accessDeniedHandler do SecurityConfig. Nunca nos dois.
+        acessoNegado.registrar(request);
         return build(HttpStatus.FORBIDDEN, "Acesso negado", List.of());
     }
 

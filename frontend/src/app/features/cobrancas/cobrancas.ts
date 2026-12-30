@@ -172,10 +172,6 @@ export class Cobrancas implements OnInit {
     return nomeDoMes(mes);
   }
 
-  protected nomeEmpresa(id: number): string {
-    return this.empresas().find((e) => e.id === id)?.nome ?? '—';
-  }
-
   private filtrar(): void {
     this.erro.set('');
     this.pagina.set(0);

@@ -10,6 +10,9 @@ export interface Page<T> {
 
 export type SituacaoMensalidade = 'TODAS' | 'ABERTA' | 'A_VENCER' | 'VENCIDAS' | 'PAGA' | 'CANCELADA';
 
+/** EXCLUIDOS: exclusao logica, so o administrador ve. */
+export type SituacaoRegistro = 'VIGENTES' | 'EXCLUIDOS';
+
 export interface Empresa {
   id: number;
   nome: string;
@@ -18,6 +21,8 @@ export interface Empresa {
   vagas: number;
   ocupadas: number;
   mensalistas: number;
+  excluidoEm?: string | null;
+  exclusaoMotivo?: string | null;
 }
 
 /** Linha da lista: documento e telefone ja chegam mascarados do servidor. */
@@ -33,6 +38,8 @@ export interface ClienteResumo {
   diaVencimento: number;
   ativo: boolean;
   vencidas: number;
+  excluidoEm?: string | null;
+  exclusaoMotivo?: string | null;
 }
 
 /** Dados completos: cada abertura fica registrada na auditoria. */
@@ -47,6 +54,8 @@ export interface ClienteFicha {
   valorMensalidade: number;
   diaVencimento: number;
   ativo: boolean;
+  excluidoEm?: string | null;
+  exclusaoMotivo?: string | null;
 }
 
 export interface Pessoa {
@@ -64,6 +73,7 @@ export type StatusMensalidade = 'ABERTA' | 'PAGA' | 'CANCELADA';
 export interface Mensalidade {
   id: number;
   empresaId: number;
+  empresaNome: string | null;
   clienteId: number;
   clienteNome: string | null;
   documento: string | null;
@@ -129,6 +139,36 @@ export interface Vaga {
   status: StatusVaga;
   clienteId: number | null;
   clienteNome: string | null;
+  excluidoEm?: string | null;
+  exclusaoMotivo?: string | null;
+}
+
+export type ModuloAuditoria =
+  | 'ACESSO'
+  | 'EQUIPE'
+  | 'CLIENTES'
+  | 'ESTACIONAMENTOS'
+  | 'COBRANCAS'
+  | 'PAGAMENTOS'
+  | 'ATENDIMENTO'
+  | 'RELATORIOS'
+  | 'AUDITORIA'
+  | 'SISTEMA';
+
+export interface EventoAuditoria {
+  id: number;
+  ocorridoEm: string;
+  tipo: string;
+  rotulo: string;
+  modulo: ModuloAuditoria;
+  moduloRotulo: string;
+  resultado: 'SUCESSO' | 'FALHA';
+  usuarioId: number | null;
+  usuarioNome: string | null;
+  emailInformado: string | null;
+  ip: string | null;
+  correlationId: string | null;
+  detalhe: string | null;
 }
 
 export interface ResumoVagas {

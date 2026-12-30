@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.empresa;
 
-import com.jaasielsilva.parkingpro.tenant.TenantScopedEntity;
+import com.jaasielsilva.parkingpro.tenant.RegistroExcluivel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -8,13 +8,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 
 /** Um estacionamento (unidade de negocio) do tenant. Um tenant pode ter varias empresas. */
 @Entity
 @Table(name = "empresa")
-public class Empresa extends TenantScopedEntity {
+@DynamicUpdate
+public class Empresa extends RegistroExcluivel {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,6 +1,6 @@
 package com.jaasielsilva.parkingpro.vaga;
 
-import com.jaasielsilva.parkingpro.tenant.TenantScopedEntity;
+import com.jaasielsilva.parkingpro.tenant.RegistroExcluivel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,10 +9,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "vaga")
-public class Vaga extends TenantScopedEntity {
+@DynamicUpdate
+public class Vaga extends RegistroExcluivel {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

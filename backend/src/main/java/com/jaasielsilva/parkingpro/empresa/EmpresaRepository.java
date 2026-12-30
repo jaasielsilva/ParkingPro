@@ -1,14 +1,22 @@
 package com.jaasielsilva.parkingpro.empresa;
 
-import com.jaasielsilva.parkingpro.tenant.TenantScopedRepository;
+import com.jaasielsilva.parkingpro.tenant.ExcluivelRepository;
 
+import java.util.Collection;
 import java.util.List;
 
-public interface EmpresaRepository extends TenantScopedRepository<Empresa> {
+public interface EmpresaRepository extends ExcluivelRepository<Empresa> {
 
+    /** Todas, inclusive as excluidas: da nome a cobrancas, pagamentos e relatorios antigos. */
     List<Empresa> findAllByOrderByNomeAsc();
 
-    boolean existsByNomeIgnoreCase(String nome);
+    List<Empresa> findByIdIn(Collection<Long> ids);
 
-    boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
+    List<Empresa> findByExcluidoEmIsNullOrderByNomeAsc();
+
+    List<Empresa> findByExcluidoEmIsNotNullOrderByNomeAsc();
+
+    boolean existsByNomeIgnoreCaseAndExcluidoEmIsNull(String nome);
+
+    boolean existsByNomeIgnoreCaseAndIdNotAndExcluidoEmIsNull(String nome, Long id);
 }

@@ -6,11 +6,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Grava eventos de seguranca em transacao propria: falhas (login errado, token reutilizado) ficam registradas
- * mesmo quando a requisicao termina em erro. Uma falha ao auditar NAO derruba a operacao, mas e logada como erro.
+ * Grava eventos em transacao propria. Falhas (login errado, token reutilizado) sao gravadas na hora e ficam registradas mesmo
+ * quando a requisicao termina em erro. Sucessos esperam o commit de quem chamou: se a operacao for desfeita, nao sobra
+ * evento de algo que nao aconteceu. Uma falha ao auditar NAO derruba a operacao, mas e logada como erro.
  */
 @Service
 public class AuditService {
@@ -29,21 +32,35 @@ public class AuditService {
     }
 
     public void sucesso(TipoEvento tipo, Long usuarioId, Long tenantId, String detalhe) {
-        record(tipo, Resultado.SUCESSO, usuarioId, tenantId, null, detalhe);
+        EventoAuditoria evento = evento(tipo, Resultado.SUCESSO, usuarioId, tenantId, null, detalhe);
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isSynchronizationActive()) {
+            gravar(evento);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                gravar(evento);
+            }
+        });
     }
 
     public void falha(TipoEvento tipo, Long usuarioId, Long tenantId, String emailInformado, String detalhe) {
-        record(tipo, Resultado.FALHA, usuarioId, tenantId, emailInformado, detalhe);
+        gravar(evento(tipo, Resultado.FALHA, usuarioId, tenantId, emailInformado, detalhe));
     }
 
-    private void record(TipoEvento tipo, Resultado resultado, Long usuarioId, Long tenantId,
-                        String emailInformado, String detalhe) {
+    private EventoAuditoria evento(TipoEvento tipo, Resultado resultado, Long usuarioId, Long tenantId,
+                                   String emailInformado, String detalhe) {
+        return new EventoAuditoria(tipo, resultado, usuarioId, tenantId, emailInformado, request.ip(),
+                request.correlationId(), detalhe);
+    }
+
+    private void gravar(EventoAuditoria evento) {
         try {
-            var evento = new EventoAuditoria(tipo, resultado, usuarioId, tenantId, emailInformado,
-                    request.ip(), request.correlationId(), detalhe);
             tx.executeWithoutResult(s -> repo.save(evento));
         } catch (RuntimeException ex) {
-            log.error("Falha ao gravar evento de auditoria {} ({})", tipo, resultado, ex);
+            log.error("Falha ao gravar evento de auditoria {} ({})", evento.getTipo(), evento.getResultado(), ex);
         }
     }
 }

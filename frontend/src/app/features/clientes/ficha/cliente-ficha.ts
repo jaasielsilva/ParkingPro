@@ -120,6 +120,40 @@ export class ClienteFichaPage implements OnInit {
     });
   }
 
+  protected async excluir(c: ClienteFicha): Promise<void> {
+    const motivo = await this.feedback.perguntar({
+      titulo: 'Excluir este cliente?',
+      campo: 'Motivo',
+      detalhe: 'Ele sai das listas e a vaga é liberada. O histórico fica guardado e dá para restaurar depois.',
+      obrigatorio: 'Informe o motivo da exclusão',
+      confirmar: 'Excluir cliente',
+    });
+    if (motivo === null) return;
+    this.erro.set('');
+    this.ocupado.set(true);
+    this.api.excluirCliente(c.id, motivo.trim()).subscribe({
+      next: () => {
+        this.ocupado.set(false);
+        void this.feedback.sucesso('Cliente excluído');
+        void this.router.navigate(['/clientes']);
+      },
+      error: (e) => this.falhou(e),
+    });
+  }
+
+  protected restaurar(c: ClienteFicha): void {
+    this.erro.set('');
+    this.ocupado.set(true);
+    this.api.restaurarCliente(c.id).subscribe({
+      next: (novo) => {
+        this.ocupado.set(false);
+        this.mostrar(novo);
+        void this.feedback.sucesso('Cliente restaurado');
+      },
+      error: (e) => this.falhou(e),
+    });
+  }
+
   private mostrar(c: ClienteFicha): void {
     this.cliente.set(c);
     this.form.reset({

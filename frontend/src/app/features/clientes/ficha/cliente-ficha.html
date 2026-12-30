@@ -3,7 +3,19 @@
 
 <app-feedback [mensagem]="erro()" />
 
-@if (pronto()) {
+@if (cliente()?.excluidoEm; as quando) {
+  <section class="pp-card pp-mb" role="status">
+    <h2 class="pp-card__title">Cliente excluído em {{ quando | date: 'dd/MM/yyyy' }}</h2>
+    <p class="hint pp-m0">
+      Motivo: {{ cliente()?.exclusaoMotivo }}. Ele não aparece nas listas nem recebe novas cobranças; o histórico continua guardado.
+    </p>
+    @if (isAdmin()) {
+      <div class="pp-acoes">
+        <button type="button" class="pp-btn" [disabled]="ocupado()" (click)="restaurar(cliente()!)">Restaurar cliente</button>
+      </div>
+    }
+  </section>
+} @else if (pronto()) {
   <form class="pp-card pp-form pp-mb" [formGroup]="form" (ngSubmit)="salvar()">
     <label
       >Estacionamento
@@ -73,6 +85,18 @@
     </div>
   </section>
 
+  @if (isAdmin() && !c.excluidoEm) {
+    <section class="pp-card pp-mb">
+      <h2 class="pp-card__title">Excluir cliente</h2>
+      <p class="hint pp-m0">
+        O cliente sai das listas e a vaga dele é liberada. Cobranças e pagamentos antigos continuam guardados, e você pode
+        restaurar depois. Com cobrança em aberto, a exclusão não é permitida.
+      </p>
+      <div class="pp-acoes">
+        <button type="button" class="pp-btn pp-btn--perigo" [disabled]="ocupado()" (click)="excluir(c)">Excluir cliente</button>
+      </div>
+    </section>
+  }
   @if (isAdmin()) {
     <section class="pp-card">
       <h2 class="pp-card__title">Privacidade (LGPD)</h2>

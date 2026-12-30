@@ -156,6 +156,9 @@ public class DashboardService {
         List<ResumoEmpresa> lista = new ArrayList<>();
         for (Empresa e : empresas.findAllByOrderByNomeAsc()) {
             BigDecimal v = soma.getOrDefault(e.getId(), BigDecimal.ZERO);
+            if (e.isExcluido() && v.signum() == 0) {
+                continue; // excluido so aparece nos meses em que recebeu: o dinheiro ja esta no total
+            }
             int pct = total.signum() == 0 ? 0 : v.multiply(BigDecimal.valueOf(100)).divide(total, 0, RoundingMode.HALF_UP).intValue();
             lista.add(new ResumoEmpresa(e.getId(), e.getNome(), v, pct));
         }

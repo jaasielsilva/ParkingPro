@@ -26,6 +26,12 @@
       }
     </select>
   }
+  @if (isAdmin()) {
+    <select class="pp-input" aria-label="Cadastros" (change)="escolherSituacao($any($event.target).value)">
+      <option value="VIGENTES">Cadastros atuais</option>
+      <option value="EXCLUIDOS">Excluídos</option>
+    </select>
+  }
 </div>
 
 <div class="pp-card pp-lista" [attr.aria-busy]="carregando()">
@@ -56,7 +62,15 @@
             <td data-label="Placa">{{ c.placa || '—' }}</td>
             <td data-label="Mensalidade" class="num">{{ c.valorMensalidade | currency: 'BRL' }} · dia {{ c.diaVencimento }}</td>
             <td data-label="Situação">
-              @if (c.vencidas) {
+              @if (c.excluidoEm) {
+                <div>
+                  <span class="pp-badge pp-badge--muted">Excluído em {{ c.excluidoEm | date: 'dd/MM/yyyy' }}</span>
+                  <br /><span class="hint">{{ c.exclusaoMotivo }}</span>
+                  <br /><button type="button" class="pp-btn pp-btn--ghost pp-btn--small" [disabled]="ocupado()" (click)="restaurar(c)">
+                    Restaurar
+                  </button>
+                </div>
+              } @else if (c.vencidas) {
                 <span class="pp-badge pp-badge--bad">{{ c.vencidas }} {{ c.vencidas === 1 ? 'vencida' : 'vencidas' }}</span>
               } @else if (c.ativo) {
                 <span class="pp-badge pp-badge--ok">Em dia</span>

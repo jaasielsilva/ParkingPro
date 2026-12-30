@@ -179,7 +179,11 @@ public class AssistenteService {
     /** Cliente da conversa; sem vinculo, procura pelo telefone e so vincula se houver exatamente um cliente ativo com ele. */
     private Optional<Cliente> clienteDe(Conversa conversa, String telefone) {
         if (conversa.getClienteId() != null) {
-            return clientes.findById(conversa.getClienteId());
+            // Excluido nao conta: quem voltou a ser cliente e achado pelo telefone, no cadastro novo.
+            Optional<Cliente> vinculado = clientes.findVigente(conversa.getClienteId());
+            if (vinculado.isPresent()) {
+                return vinculado;
+            }
         }
         List<Cliente> achados = clientes.findAtivosPorTelefones(Telefone.candidatos(telefone));
         if (achados.size() != 1) {

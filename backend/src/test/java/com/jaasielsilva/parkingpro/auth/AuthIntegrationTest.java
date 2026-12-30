@@ -458,8 +458,8 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.message").value("Acesso negado"));
         mvc.perform(get("/api/v1/admin/auditoria").header("Authorization", "Bearer " + adminTokens.access()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.itens[?(@.tipo=='LOGIN_SUCESSO')]").isNotEmpty())
-                .andExpect(jsonPath("$.itens[?(@.tipo=='CADASTRO')]").isNotEmpty());
+                .andExpect(jsonPath("$.content[?(@.tipo=='LOGIN_SUCESSO')]").isNotEmpty())
+                .andExpect(jsonPath("$.content[?(@.tipo=='CADASTRO')]").isNotEmpty());
     }
 
     @Test
