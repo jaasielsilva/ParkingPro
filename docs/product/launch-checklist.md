@@ -21,14 +21,16 @@ Legenda: ✅ a casca já entrega · 🔧 você precisa configurar no seu ambient
 - ⬜ Nenhum segredo no repositório (`git log -p | grep -iE "secret|password"`) e `.env` fora do Git
 
 ## Dados
-- 🔧 Backup automático do SQL Server e **restauração testada**
+- ✅ Backup diário e script que prova a restauração (`deploy/vps/backup.sh`, `testar-restauracao.sh`)
+- 🔧 Cifra e cópia do backup fora do servidor (`deploy/vps/README.md`) e **restauração testada** no seu ambiente
 - 🔧 Scripts aplicados com `apply.sh` por usuário de migração; `schema_version` conferida entre ambientes
-- ⬜ Política de retenção da auditoria e LGPD (base legal, exclusão/anonimização sob pedido, e-mail/IP na auditoria são dados pessoais)
+- ✅ Exportação dos dados do titular e eliminação de contatos a pedido (nome, documento e histórico ficam pela guarda fiscal)
+- ⬜ Política de retenção da auditoria, de clientes inativos e das conversas do WhatsApp (base legal; e-mail/IP na auditoria são dados pessoais)
 - ⬜ Se houver um administrador de banco não confiável: auditoria em armazenamento WORM/SIEM (a casca só impede alteração pelo usuário da aplicação)
 
 ## Multi-tenancy (se o produto for SaaS)
-- ✅ Isolamento automático por tenant com testes negativos (módulo `nota/` como exemplo)
-- ⬜ Fluxo de criação de tenants e convite de usuários (hoje o auto-cadastro cai no tenant padrão)
+- ✅ Isolamento automático por tenant com testes negativos
+- ✅ O cadastro cria a conta (tenant) e a equipe entra por convite do administrador
 - ⬜ Teste de isolamento para **cada** módulo novo
 
 ## Operação

@@ -3,28 +3,29 @@
 | | |
 |---|---|
 | **Projeto** | ParkingPro — Gestão Inteligente de Estacionamentos (sobre a casca genérica) |
-| **Data de referência** | 2026-10-17 |
-| **Versão do documento** | 1.1 |
-| **Referência no código** | branch `main`, correção `8e3839f`; documentação revisada em `0b71a6e` |
+| **Data de referência** | 2026-12-29 |
+| **Versão do documento** | 2.0 |
+| **Referência no código** | branch `feat/cobrancas-base-e-telas` |
 | **Escopo** | Backend (Spring Boot), frontend (Angular), banco (SQL Server), infraestrutura (Docker/CI) e segurança |
 
-> Atualizado após as correções da auditoria. O CI do commit `0b71a6e` passou nos quatro jobs, incluindo testes e build do backend e frontend, validação dos scripts SQL, build das imagens e varreduras de vulnerabilidades. A migration `009` foi aplicada no banco descartável do CI; ainda deve ser validada em homologação com dados existentes antes de produção.
+> Descreve o que está no código. Não registra se a versão já foi publicada: `push` na `main` publica depois de a esteira passar (`deploy/vps/README.md`). As verificações manuais e varreduras com data própria (§10.2 e §11) valem para aquela data.
 
 ---
 
 ## 1. Resumo executivo
 
-A casca é um projeto-base para novos produtos. Inclui autenticação, multi-tenancy, auditoria, banco com permissões mínimas, Docker, CI com varredura de vulnerabilidades e uma interface Angular. As correções desta revisão estão compiladas; a execução completa dos testes e do CI para o commit atual ainda está pendente.
+O ParkingPro controla mensalistas de vários estacionamentos: emite as cobranças do mês, importa a planilha de pagamentos, dá baixa no que reconhece e deixa o resto para conferência. Foi construído sobre uma casca com autenticação, multi-tenancy, auditoria, banco com permissões mínimas, Docker e CI com varredura de vulnerabilidades.
+
+Esta entrega acrescenta três papéis, equipe por convite, proteção contra baixa dupla no banco, cobranças com prévia e cancelamento, relatórios no servidor, recursos de LGPD, sino de notificações e telas reorganizadas em sete itens de menu (ADR 0008).
 
 | Indicador | Situação |
 |---|---|
-| Testes e build do backend | **Passaram no CI** do commit `0b71a6e` |
-| Testes e build do frontend | **Passaram no CI** do commit `0b71a6e` |
-| Módulos ParkingPro (scripts `010`/`011`, empresa/cliente/vaga/mensalidade/pagamento/dashboard) | Compilam; testes unitários e do frontend passam localmente. **Testes de integração com SQL Server (Testcontainers) ainda não foram executados** (ambiente sem Docker) |
-| Scripts SQL e migration `009` | **Validados no CI** em banco descartável; homologação com dados existentes pendente |
-| Varredura de vulnerabilidades | Jobs Trivy e `npm audit` **passaram no CI** do commit `0b71a6e` |
-| **CI no GitHub Actions** | **Verde**, 4 jobs concluídos com sucesso (run `38997980885`) |
-| Pronto para produção? | **Não sozinho.** É uma base segura para construir o produto; o checklist de lançamento (`docs/product/launch-checklist.md`) lista o que depende do seu ambiente (HTTPS real, segredos em cofre, SMTP, backup etc.) |
+| Testes do backend | 176 testes (99 unitários e 77 de integração), todos passando |
+| Testes do frontend | 83 testes, todos passando |
+| Scripts SQL | `000` a `018`. `016` e `017` alteram dados existentes: leia o §7 antes de aplicar |
+| Varredura de vulnerabilidades | Trivy e `npm audit` na esteira; 3 exceções aceitas até 2027-03-31 (§11) |
+| Cobrança por provedor (Asaas) | **Não existe.** É a próxima etapa (§15) |
+| O que depende do ambiente | HTTPS real, segredos em cofre, SMTP, cópia externa do backup: `docs/product/launch-checklist.md` |
 
 ---
 
@@ -76,17 +77,40 @@ A casca é um projeto-base para novos produtos. Inclui autenticação, multi-ten
 - **Recuperação de senha** por e-mail (link de uso único, 1 h) — derruba todas as sessões.
 - **Troca de senha** autenticada — mantém só a sessão atual.
 
-### 4.2 Autorização
-- Papéis `USER` e `ADMIN`; `/api/v1/admin/**` só para `ADMIN`. O cadastro da primeira conta concede `ADMIN` apenas no tenant recém-criado; clientes não podem escolher papel ou tenant.
+### 4.2 Autorização e equipe
+| Papel | Pode |
+|---|---|
+| `USER` (Operador) | Vagas, atendimento e lista de clientes com dados mascarados; no painel, só a ocupação |
+| `FINANCEIRO` | O mesmo, mais cobranças, recebimentos, conferência, clientes e relatórios |
+| `ADMIN` (Administrador) | Tudo, inclusive estacionamentos, emitir e cancelar cobranças, equipe, canal do WhatsApp, auditoria e pedidos de privacidade |
+
+- A autorização é do servidor: `/api/v1/admin/**` só para `ADMIN` (`SecurityConfig`) e `@PreAuthorize` nos demais. O cliente nunca escolhe papel ou tenant (ADR 0008).
+- **Equipe** (`/configuracoes/equipe`, só `ADMIN`): o administrador convida por e-mail; a pessoa cria a própria senha por um link de uso único que vale 48 h (usar o link também confirma o e-mail). Mudar o papel ou desativar encerra as sessões dela na hora. Ninguém altera o próprio acesso.
+- O script `017` converteu quem era `USER` em `FINANCEIRO`, para não perder acesso.
 
 ### 4.3 Multi-tenancy
 - Cada usuário pertence a um tenant; o tenant vai assinado no token e isola os dados de negócio (§5, ADR 0003).
-- O módulo de exemplo `nota/` foi removido (script `010` apaga a tabela). Os módulos de negócio são `empresa/`, `cliente/`, `vaga/`, `mensalidade/`, `pagamento/` e `dashboard/`; todos isolados por tenant. Escritas de empresa, geração de mensalidades/vagas e o endpoint de demonstração são `ADMIN`; baixa e conciliação são de qualquer usuário logado (ADR 0005).
-- A migration `009` separa em tenants individuais as contas legadas que compartilhavam o tenant padrão, move notas e eventos de auditoria pelo usuário e revoga as sessões existentes. A migration ainda não foi aplicada a ambientes nesta revisão.
-- O e-mail continua globalmente único para manter o login global atual. O cadastro duplicado responde de forma genérica; uma mesma pessoa não pode usar um único e-mail em mais de um tenant.
+- Todos os módulos de negócio são isolados por tenant, inclusive `relatorio/` e `notificacao/`. `Usuario` não tem filtro automático (o login o busca antes de conhecer o tenant): as consultas da equipe informam sempre o tenant do administrador.
+- A migration `009` separa em tenants individuais as contas legadas que compartilhavam o tenant padrão e revoga as sessões existentes.
+- O e-mail é único em todo o sistema: a mesma pessoa não pode usar um e-mail em mais de uma conta, nem ser convidada com um e-mail já usado.
+
+### 4.3b Cobranças, recebimentos e clientes
+- **Emissão** (`ADMIN`): a prévia mostra quantas cobranças novas, o total e os cadastros a revisar. Emitir de novo não duplica.
+- **Cobranças:** filtros por mês (ou todos), situação, estacionamento e busca, com resumo do mês, tudo no servidor. Cancelar (`ADMIN`) exige motivo e só vale para cobrança em aberto.
+- **Baixa** manual ou por planilha CSV (ADR 0005). O que não bate vai para conferência, em que se escolhe o cliente e a cobrança de qualquer mês. Valor diferente ou outro pagador só com motivo; a diferença aceita fica gravada.
+- **Sem baixa dupla:** `@Version` no pagamento, no máximo um confirmado por mensalidade (índice único) e `chave_externa` única por conta. Linha de planilha parecida com uma baixa manual (mesmo cliente e valor, até 5 dias) vai para conferência.
+- **Comprovante** por e-mail na baixa, com reenvio (ADR 0007).
+- **Clientes:** CPF/CNPJ validado pelo dígito, inclusive CNPJ alfanumérico. A lista sai mascarada; a ficha completa é de `ADMIN` e `FINANCEIRO`, e cada abertura fica na auditoria.
+- **LGPD** (`ADMIN`, na ficha do cliente): exportar os dados do titular (JSON) e eliminar contatos. A eliminação apaga placa, telefone, e-mail, as conversas do WhatsApp (mensagens, pedidos e envios) e os e-mails da fila para o cliente, inativa o cadastro e libera a vaga; nome, documento e histórico ficam pela guarda fiscal. É recusada se houver cobrança em aberto.
+- **Relatórios:** CSV de cobranças e de pagamentos do mês, gerado no servidor com documento completo. Células que o Excel leria como fórmula são neutralizadas e cada exportação é auditada.
+
+### 4.3c Sino de notificações
+- Cada pessoa tem a sua cópia do aviso, que expira em 7 dias. O texto não leva dado pessoal.
+- Avisos: pagamentos para conferir após importar a planilha (`ADMIN` e `FINANCEIRO`, menos quem importou), novo pedido no atendimento (todos) e cobranças vencidas ontem (`ADMIN` e `FINANCEIRO`, todo dia às 8h de Brasília).
+- A tela consulta a cada 30 s, só com a aba visível (sem websocket).
 
 ### 4.4 Auditoria
-Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): cadastro, login (sucesso/falha/MFA pendente), logout, logout de todos, reuso de refresh token, e-mail verificado, pedido/conclusão de redefinição de senha, troca de senha, MFA habilitado/desabilitado/falha, uso de código de recuperação. Cada evento guarda tipo, resultado, usuário, tenant, IP, `correlationId` e detalhe (**sem senhas/tokens/segredos**). Consulta: `GET /api/v1/admin/auditoria` (ADMIN, só do próprio tenant).
+Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): cadastro, login (sucesso/falha/MFA pendente), logout, logout de todos, reuso de refresh token, e-mail verificado, pedido/conclusão de redefinição de senha, troca de senha, MFA habilitado/desabilitado/falha, uso de código de recuperação. Do negócio: baixa, conferência, importação de planilha, reenvio de comprovante, emissão e cancelamento de cobranças, cadastro e alteração de cliente (só os nomes dos campos), consulta da ficha completa, eliminação de contatos, exportação de dados, convite e alteração de acesso da equipe, e eventos do canal de WhatsApp. Cada evento guarda tipo, resultado, usuário, tenant, IP, `correlationId` e detalhe (**sem senhas/tokens/segredos**). Consulta: `GET /api/v1/admin/auditoria` (ADMIN, só do próprio tenant).
 
 ### 4.4b Atendimento por WhatsApp (fases 1, 1b e caixa de conversas)
 - Bot **receptivo** e de fluxo simples (ADR 0006, plano em `docs/product/plano-comprovante-whatsapp.md`): menu com uma opção, "falar com a equipe", que pede o motivo em uma frase e abre um pedido para a equipe. Só responde a quem escreveu primeiro; sessão expira em 30 min; `menu` reinicia.
@@ -94,20 +118,24 @@ Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): ca
 - Cliente reconhecido pelo telefone do remetente (só se houver exatamente um cliente ativo com o número); o bot nunca devolve dado do cadastro, só o primeiro nome.
 - Respostas saem por outbox (`atendimento_envio`), com novas tentativas (5 s a 30 min) e ordem por contato. Idempotência por id da mensagem; uma mensagem por contato por vez (`sp_getapplock`).
 - Modo de teste (`numeros_teste`): o bot só atende os números listados.
-- **Conexão do número por QR code** (`/atendimento/configuracao`, só ADMIN, canal WAHA): o cartão "Número do WhatsApp" cria a sessão no WAHA (webhook + token gerados no servidor, nunca passam pelo navegador), mostra o QR e acompanha o estado (sem sessão, iniciando, aguardando QR, conectado, falha, WAHA indisponível); desconectar remove a sessão. A sessão é sempre a configurada para o escritório logado. `WAHA_WEBHOOK_URL` (padrão `http://backend:8080/api/v1/atendimento/webhook/waha`) é o endereço do webhook visto pelo WAHA.
-- **Caixa de conversas** (`/atendimento`, toda a equipe): lista de contatos/clientes (abas todas, não lidas, em atendimento, finalizadas; busca por nome, telefone ou texto de mensagem), histórico no estilo WhatsApp, painel do cliente (documento, placa, mensalidade, em aberto, pedidos para a equipe). Atualiza sozinha a cada 5 s (sem websocket).
+- **Conexão do número por QR code** (`/configuracoes/whatsapp`, só ADMIN, canal WAHA): o cartão "Número do WhatsApp" cria a sessão no WAHA (webhook + token gerados no servidor, nunca passam pelo navegador), mostra o QR e acompanha o estado (sem sessão, iniciando, aguardando QR, conectado, falha, WAHA indisponível); desconectar remove a sessão. A sessão é sempre a configurada para o escritório logado. `WAHA_WEBHOOK_URL` (padrão `http://backend:8080/api/v1/atendimento/webhook/waha`) é o endereço do webhook visto pelo WAHA.
+- **Caixa de conversas** (`/atendimento`, toda a equipe): lista de contatos/clientes (abas todas, não lidas, em atendimento, finalizadas; busca por nome, telefone ou texto de mensagem), histórico no estilo WhatsApp, painel do cliente (documento mascarado, placa, mensalidade, em aberto, pedidos para a equipe). Atualiza sozinha a cada 5 s (sem websocket).
 - Situação da conversa (`atendimento_conversa.situacao`, script 015) é separada do estado do bot: `ASSISTENTE` (bot responde), `EM_ATENDIMENTO` (um atendente assumiu: o bot se cala e as mensagens ficam como não lidas) e `FINALIZADA` (volta ao assistente quando o contato escrever). **Assumir** passa os pedidos NOVO para EM_ATENDIMENTO; **finalizar** envia o aviso de encerramento e resolve os pedidos abertos. Só quem assumiu (ou ADMIN) responde; outro atendente recebe 409. Ações usam a mesma trava por contato do bot.
-- Configuração do canal, modo de teste e token do webhook em `/atendimento/configuracao` (só `ADMIN`; o backend é quem autoriza).
+- Configuração do canal, modo de teste e token do webhook em `/configuracoes/whatsapp` (só `ADMIN`; o backend é quem autoriza).
 - **Ainda não há:** notas internas, tarefas/agendamento, transferir conversa entre atendentes, envio de mídia, mídia/comprovante (fases 2 a 4; regra de placa + conta de destino no ADR 0006), rate limit no webhook, limpeza/retenção de mensagens e da outbox. Tela coberta por testes automatizados; o backend foi exercitado contra SQL Server real, mas o envio real pelo WhatsApp (Meta/WAHA) ainda não foi testado.
 
 ### 4.5 Frontend
 - Telas públicas: login (com etapa de MFA), cadastro, esqueci a senha, redefinir senha, confirmar e-mail.
-- Área logada: layout com **cabeçalho**, **menu lateral** (gaveta no celular), **rodapé fixo no fim da janela**, tema claro/escuro, página **Segurança** (dados da conta, MFA, troca de senha, sair de todos os dispositivos).
+- Área logada: menu lateral de sete itens (Início, Cobranças, Clientes, Estacionamentos, Atendimento, Relatórios, Configurações); o Operador não vê Cobranças nem Relatórios. No celular o menu vira gaveta. O sino fica no topo de cada tela, e o menu da conta (senha e segurança, equipe, instalar o app, sair) no rodapé da barra lateral.
+- Cobranças tem as abas Mensalidades e Pagamentos e conferência; Configurações tem Minha conta, Equipe e WhatsApp (`shared/abas`). O mapa de vagas abre dentro de cada estacionamento. `shared/escolher-cliente` é a busca de cliente usada na conferência e nas vagas.
+- Endereços antigos (`/mensalidades`, `/pagamentos`, `/empresas`, `/mapa-vagas`, `/seguranca`, `/atendimento/configuracao`) redirecionam para os novos.
+- Fontes e ícones são servidos pelo próprio site: nada vem do Google, e a CSP não libera nenhum domínio externo.
 - Guards de rota, interceptor (token, renovação automática em 401, `X-Requested-With`), tratamento de erros sem expor detalhes técnicos.
 
 ### 4.6 Operação
-- Limpeza diária (03:30) de sessões/tokens/tentativas expirados (`HousekeepingJob`); a auditoria **não** é apagada.
+- Limpeza diária (03:30) de sessões/tokens/tentativas expirados e notificações antigas (`HousekeepingJob`); a auditoria **não** é apagada.
 - `GET /actuator/health` para monitoramento.
+- **Backup** diário (`deploy/vps/backup.sh`, 14 dias no servidor). Cifra com certificado público e cópia externa por `rclone` são opcionais, ligadas no `.env`; sem cifra, nada sai do servidor. `testar-restauracao.sh` restaura em um banco temporário, confere a integridade e compara as contagens.
 
 ---
 
@@ -120,16 +148,18 @@ Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): ca
 | 3 | **Token fora do alcance do JavaScript** | Access token só em memória; refresh em cookie `HttpOnly; SameSite=Strict` | Teste manual no navegador: `localStorage` só tem `app.theme`, `sessionStorage` vazio, `document.cookie` vazio; sessão restaurada após recarregar; teste unitário confirma ausência de storage |
 | 4 | **Recuperação de senha, e-mail verificado, MFA, cadastro controlável** | Ver §4.1 | `cadastroExigeVerificacaoDeEmail…`, `esqueciASenha…` (incl. e-mail inexistente = resposta idêntica, sem envio), `mfaLoginExige…`, `tokenMfaNaoAbreRotasProtegidas`, `codigoDeRecuperacaoFuncionaUmaUnicaVez`, `desativarMfaExigeSenhaECodigo`, `RegistrationDisabledIntegrationTest`; TOTP validado contra os vetores da RFC 6238 (`TotpServiceTest`) |
 | 5 | **HTTPS e HSTS** | Override `docker-compose.https.yml`: nginx com TLS 1.2/1.3, redirecionamento HTTP→HTTPS, `Strict-Transport-Security` (2 anos), cookie `Secure` | Verificado com `curl` (cabeçalho HSTS, `Set-Cookie … Secure; HttpOnly; SameSite=Strict`, redirecionamento 301) usando certificado autoassinado |
-| 6 | **Banco com menor privilégio** | A aplicação usa `app_runtime` (`db_datareader` + `db_datawriter`, sem DDL); `DENY UPDATE/DELETE` na auditoria e `DENY` de escrita em `schema_version`. O `sa` só roda o `apply.sh` | Verificado com `sqlcmd` como `app_runtime`: `DELETE/UPDATE` na auditoria, `UPDATE` em `schema_version`, `CREATE TABLE`, `DROP TABLE` → todos negados; leitura funciona; a aplicação sobe e opera nesse usuário |
+| 6 | **Banco com menor privilégio** | A aplicação usa `app_runtime` (`db_datareader` + `db_datawriter`, sem DDL); `DENY UPDATE/DELETE` na auditoria, `DENY DELETE` em `pagamento` e `mensalidade` e `DENY` de escrita em `schema_version`. O `sa` só roda o `apply.sh` | Verificado com `sqlcmd` como `app_runtime`: `DELETE/UPDATE` na auditoria, `UPDATE` em `schema_version`, `CREATE TABLE`, `DROP TABLE` → todos negados; leitura funciona; a aplicação sobe e opera nesse usuário. O `DENY DELETE` de `pagamento` e `mensalidade` é posterior a essa verificação |
 | 7 | **Auditoria** | Ver §4.4 | `auditoriaRegistraFalhasDeLoginComEmailEIpMasSemSenha`, `areaAdminEAuditoriaSoParaAdminESoDoProprioTenant` |
 | 8 | **Varredura de dependências** | Trivy no JAR (todas as bibliotecas, inclusive transitivas) e nas imagens + `npm audit` no CI e toda segunda-feira; Dependabot semanal | Execução local (§11) |
-| 9 | **Multi-tenancy e posse** | `@TenantId` + `TenantScopedRepository`; cadastro cria tenant independente; endpoints de notas conferem posse (ADMIN pode ver notas do próprio tenant) | Testes de isolamento e posse atualizados; execução após as mudanças ainda pendente |
+| 9 | **Multi-tenancy e posse** | `@TenantId` + `TenantScopedRepository`; cadastro cria tenant independente; consultas da equipe levam o tenant do administrador | `outraContaNaoAlcancaCobrancaClienteRelatorioNemEquipe` e testes de isolamento do atendimento |
+| 10 | **Papéis** | Ver §4.2 | `operadorNaoVeDinheiroEFinanceiroNaoAdministra`, `conviteCriaSenhaPeloLinkEMudarOPapelEncerraASessao` |
+| 11 | **Integridade dos pagamentos** | Ver §4.3b | `duasConferenciasSimultaneasDoMesmoPagamentoSoUmaPassa`, `bancoRecusaSegundoPagamentoConfirmadoDaMesmaCobrancaEChaveRepetida`, `conferenciaExigeMotivoParaDiferenca…` |
 
 ### Outros controles já ativos
 - **Senhas** em BCrypt; tokens (refresh, e-mail, recuperação, códigos do MFA) guardados só como **hash SHA-256**; segredo TOTP **criptografado** (AES-256-GCM) com chave fora do banco.
 - **JWT**: assinatura, emissor, validade e tipo (`access` ≠ `mfa`) validados; token adulterado, expirado, de outro emissor ou de outra chave é rejeitado.
 - **Respostas de erro** uniformes (`ApiError`) sem stack trace/SQL; `X-Correlation-Id` em toda resposta.
-- **Cabeçalhos**: CSP restritiva (sem script inline), `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` na API.
+- **Cabeçalhos**: CSP restritiva (só `'self'`, mais `data:` em imagens; sem script inline; estilos por nonce), `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` na API.
 - **Proteção CSRF** nos endpoints com cookie: `X-Requested-With` obrigatório + `SameSite=Strict`.
 - **Configuração validada na partida**: `JWT_SECRET` < 32 caracteres ou `MFA_ENCRYPTION_KEY` inválida → a aplicação **não sobe**.
 - **Imagens Docker**: usuário sem privilégios (backend), `apt/apk upgrade` na construção, binário `pebble` não usado removido.
@@ -150,7 +180,7 @@ Eventos registrados (tabela `evento_auditoria`, só INSERT pela aplicação): ca
 | 6. Banco com usuário de menor privilégio | ✅ Implementado e verificado. `trustServerCertificate` permanece `true` **apenas** no Docker local; produção exige certificado válido (checklist) |
 | 7. Auditoria de eventos | ✅ Implementada e testada |
 | 8. Varredura de dependências no CI | ✅ Implementada (Trivy JAR/imagens, `npm audit`, Dependabot) e **executada com sucesso no GitHub Actions**. (As duas primeiras execuções falharam por um erro do instalador da *action* do Trivy — não por vulnerabilidade; trocado pelo contêiner oficial do Trivy, na versão validada localmente) |
-| 9. Multi-tenancy e posse | ✅ Correções implementadas; testes atualizados, mas ainda não executados após esta revisão |
+| 9. Multi-tenancy e posse | ✅ Implementado, com testes de isolamento entre duas contas |
 
 ---
 
@@ -169,13 +199,20 @@ Scripts em `database/scripts/` (ver `database/README.md`):
 | 006 | `login_tentativa` |
 | 007 | `evento_auditoria` |
 | 008 | `nota` (**exemplo** de entidade com tenant; removida na 010) |
+| 009 | Provisiona sequência de tenants, separa usuários legados e revoga suas sessões |
 | 010 | Remove `nota` |
 | 011 | `empresa`, `cliente`, `vaga`, `mensalidade`, `pagamento` |
+| 012 | `cliente.email` |
+| 013 | `email_outbox` (ADR 0007) |
 | 014 | `atendimento_config`, `atendimento_conversa`, `atendimento_mensagem`, `atendimento_pedido`, `atendimento_envio` (outbox) |
 | 015 | `atendimento_conversa`: `situacao`, `nao_lidas`, `atendente_id/nome`, `previa` (caixa de conversas) |
-| 009 | Provisiona sequência de tenants, separa usuários legados e revoga suas sessões |
+| 016 | `pagamento`: `versao`, `ajuste`, `chave_externa` e índices únicos; `mensalidade.cancelamento_motivo` |
+| 017 | Papel `FINANCEIRO`; quem era `USER` vira `FINANCEIRO` |
+| 018 | `notificacao` (avisos do sino, um por usuário) |
 
-A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sobre um banco com dados. A migration `009` inclui alterações de dados e revogação de sessões; faça backup e valide-a em homologação antes de aplicar em produção.
+**Antes de aplicar o `016`:** se uma mensalidade tiver mais de um pagamento confirmado, o primeiro fica e os outros voltam para a conferência (nada é apagado). O total recebido de meses passados pode diminuir até alguém resolver a fila.
+
+Os scripts `009`, `016` e `017` alteram dados existentes: faça backup antes e valide em uma cópia.
 
 ---
 
@@ -194,19 +231,29 @@ A migrações `002`–`008` foram aplicadas com sucesso em revisão anterior sob
 | `GET /auth/me` | autenticado | Dados do usuário |
 | `POST /auth/logout-all`, `/change-password` | autenticado | Sessões e senha |
 | `POST /auth/mfa/setup`, `/enable`, `/disable` | autenticado | MFA |
-| `GET/POST/PUT /empresas` | autenticado (escrita ADMIN) | Estacionamentos |
-| `GET/POST/PUT /clientes` (GET paginado, `busca`, `page`, `size`) | autenticado | Mensalistas |
-| `GET/POST /vagas`, `POST /vagas/gerar`, `PATCH /vagas/{id}/status` | autenticado (gerar: ADMIN) | Mapa de vagas |
-| `GET /mensalidades?mes=&situacao=` (paginado), `GET /mensalidades/resumo`, `GET /mensalidades/abertas`, `POST /mensalidades/gerar`, `POST /mensalidades/{id}/cancelar` | autenticado (gerar/cancelar: ADMIN) | Cobranças |
-| `GET /pagamentos?status=` (paginado), `POST /pagamentos/comprovante`, `POST /pagamentos/baixa`, `POST /pagamentos/conciliacao`, `POST /pagamentos/{id}/confirmar|rejeitar` | autenticado | Baixa e conciliação |
+| `GET /empresas`; `POST /empresas`, `PUT /empresas/{id}` | autenticado; escrita `ADMIN` | Estacionamentos, com total de vagas, ocupadas e mensalistas |
+| `GET /vagas?empresaId=`, `PATCH /vagas/{id}/status` | autenticado | Mapa de vagas, status e mensalista vinculado |
+| `POST /vagas/gerar` | `ADMIN` | Cria vagas em lote |
+| `GET /clientes?busca=&empresaId=` (paginado) | autenticado | Lista com documento e telefone mascarados |
+| `GET /clientes/{id}`, `POST /clientes`, `PUT /clientes/{id}` | `ADMIN`, `FINANCEIRO` | Ficha completa (auditada) e cadastro |
+| `POST /clientes/{id}/eliminar-contatos` | `ADMIN` | Elimina placa, telefone e e-mail (LGPD) |
+| `GET /mensalidades?mes=&situacao=&empresaId=&busca=` (paginado; `mes=todos` = qualquer mês) | `ADMIN`, `FINANCEIRO` | Cobranças |
+| `GET /mensalidades/{id}`, `/resumo?mes=`, `/abertas?mes=&clienteId=`, `/cliente/{clienteId}` | `ADMIN`, `FINANCEIRO` | Detalhe, totais do mês, em aberto e histórico do cliente |
+| `GET /mensalidades/previa?mes=`, `POST /mensalidades/gerar?mes=`, `POST /mensalidades/{id}/cancelar` | `ADMIN` | Prévia, emissão e cancelamento com motivo |
+| `GET /pagamentos?status=` (paginado), `GET /pagamentos/mensalidade/{mensalidadeId}` | `ADMIN`, `FINANCEIRO` | Recebimentos |
+| `POST /pagamentos/baixa`, `/comprovante`, `/conciliacao`, `/{id}/confirmar`, `/{id}/rejeitar` | `ADMIN`, `FINANCEIRO` | Baixa manual, reenvio do comprovante, planilha e conferência |
+| `GET /relatorios/cobrancas.csv?mes=`, `/relatorios/pagamentos.csv?mes=` | `ADMIN`, `FINANCEIRO` | CSV do mês (auditado) |
+| `GET /relatorios/titular/{clienteId}` | `ADMIN` | Dados do titular em JSON (auditado) |
+| `GET /notificacoes`, `POST /notificacoes/lidas` (`{ids}`) | autenticado | Avisos não lidos do próprio usuário (até 50) e marcar como lidos |
 | `GET|POST /atendimento/webhook/{canal}` | pública (token por tenant ou assinatura HMAC) | Entrada do WhatsApp (`waha`, `meta`) |
 | `GET|PUT /atendimento/config`, `POST /atendimento/config/token` | ADMIN | Canal, número, ativar, modo de teste, token do webhook |
 | `GET /atendimento/pedidos`, `PATCH /atendimento/pedidos/{id}` | autenticado | Pedidos "falar com a equipe" abertos pelo bot |
 | `GET /atendimento/config/conexao`, `GET .../conexao/qr`, `POST .../conexao/conectar`, `POST .../conexao/desconectar` | ADMIN | Estado, QR code (data URL), criar sessão e desconectar o número do WAHA |
 | `GET /atendimento/conversas?filtro=&busca=&pagina=`, `GET /atendimento/conversas/{id}`, `GET /atendimento/conversas/{id}/mensagens?depois=` | autenticado | Caixa de conversas: lista (com contagens), detalhe do cliente e histórico |
 | `POST /atendimento/conversas/{id}/lida|assumir|finalizar`, `POST /atendimento/conversas/{id}/mensagens` | autenticado | Marcar lida, assumir, finalizar e responder pelo WhatsApp |
-| `GET /dashboard?mes=` | autenticado | Painel |
+| `GET /dashboard?mes=` | autenticado | Painel; para `USER`, os campos financeiros vêm vazios |
 | `POST /admin/demo` | ADMIN, só com `APP_DEMO_ENABLED=true` | Dados de demonstração |
+| `GET /admin/equipe`, `POST /admin/equipe`, `PUT /admin/equipe/{id}`, `POST /admin/equipe/{id}/convite` | `ADMIN` | Listar, convidar, mudar papel ou desativar, reenviar convite |
 | `GET /admin/auditoria` | `ADMIN` | Trilha de auditoria (paginada) |
 | `GET /actuator/health` | público | Saúde |
 
@@ -223,15 +270,18 @@ Obrigatórias no backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥ 
 ## 10. Qualidade e verificações realizadas
 
 ### 10.1 Testes automatizados
-| Suíte | Testes | Cobre |
-|---|---|---|
-| `JwtServiceTest` | 7 | emissão/validação, adulteração, expiração, emissor, tipo access×mfa |
-| `AuthServiceTest` | 7 | regras de cadastro/login com dependências simuladas |
-| `TotpServiceTest` | 7 | vetores da RFC 6238, janela, replay, Base32, URI `otpauth` |
-| `SecretCipherTest` | 4 | AES-GCM, IV aleatório, adulteração, chave inválida |
-| `AuthIntegrationTest` | 24 | fluxos completos em SQL Server real (§5) |
-| `RegistrationDisabledIntegrationTest` | 1 | cadastro desligado |
-| Frontend (5 arquivos) | 24 | serviço de autenticação, interceptor (renovação única em 401), guards, login (MFA, reenvio), cadastro |
+Resultado da última execução: backend 176 testes (99 unitários e 77 de integração), todos passando; frontend 83 testes, todos passando.
+
+| Suíte | Cobre |
+|---|---|
+| `JwtServiceTest`, `AuthServiceTest`, `TotpServiceTest`, `SecretCipherTest` | token, regras de cadastro e login, MFA (RFC 6238), cifra |
+| `AuthIntegrationTest`, `RegistrationDisabledIntegrationTest` | fluxos de conta e de negócio em SQL Server real (§5) |
+| `CobrancasIntegrationTest` | conferência com motivo, concorrência, índices únicos, prévia e cancelamento, filtros, máscara e ficha auditada, eliminação de contatos, papéis, isolamento entre contas, convite, vagas |
+| `PagamentoServiceTest`, `PlanilhaParserTest`, `CsvTest`, `DocumentoTest` | baixa e conciliação, leitura da planilha, CSV sem fórmulas, CPF/CNPJ |
+| Notificações (`CobrancasVencidasJobTest`, `NotificacoesIntegrationTest`) | avisos por papel, leitura e isolamento |
+| `ExcecoesDeVulnerabilidadeTest` | falha se o código passar a usar os recursos das CVEs aceitas (§11) |
+| Atendimento (`*IntegrationTest`, `AssistenteServiceTest`, `MetaCanalTest`, `WahaCanalTest`, `WahaClientTest`, `TelefoneTest`) | webhook, bot, caixa de conversas, canais, isolamento |
+| Frontend | autenticação, interceptor, guards, rotas e redirecionamentos, menu, sino, painel, clientes e ficha, pagamentos, mapa de vagas, equipe, atendimento |
 
 O banco de teste é criado a partir dos **scripts reais** e o Hibernate roda com `validate`: se uma entidade divergir do SQL, os testes falham.
 
@@ -246,7 +296,7 @@ O banco de teste é criado a partir dos **scripts reais** e o Hibernate roda com
 
 ## 11. Vulnerabilidades (varredura de 2026-10-10, Trivy 0.58.0)
 
-Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRITICAL** em JAR, imagens (backend, frontend) e `package-lock.json`, **exceto** as 3 exceções abaixo, registradas em `.trivyignore.yaml` com justificativa e **validade até 2027-01-10** (depois disso o CI volta a falhar, forçando reavaliação).
+Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRITICAL** em JAR, imagens (backend, frontend) e `package-lock.json`, **exceto** as 3 exceções abaixo, registradas em `.trivyignore.yaml` com justificativa. As duas do `spring-webmvc` foram reavaliadas em 2026-12-29; as três valem **até 2027-03-31** (depois disso o CI volta a falhar, forçando reavaliação).
 
 **O que a varredura encontrou e foi corrigido**
 - `mssql-jdbc` 12.6.4 → 12.10.2.jre11; Spring Boot 3.3.5 → 3.5.16; Jackson → 2.21.7; Tomcat → 10.1.60; micrometer/Spring atualizados pela BOM do Boot.
@@ -260,6 +310,8 @@ Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRIT
 | CVE-2026-47884 (`spring-webmvc`, crítica) | Só afeta `XsltView`; a API só devolve JSON. Correção só existe no Spring Framework 7 (Boot 4) |
 | CVE-2026-47890 (`spring-webmvc`, crítica) | Só afeta SSE com *view fragments*; a API não usa SSE nem views. Idem |
 
+O teste `ExcecoesDeVulnerabilidadeTest` falha se o código passar a usar XSLT, views ou SSE: nesse caso a exceção correspondente precisa sair.
+
 **Risco estrutural**: o suporte de código aberto do Spring Boot 3.5 / Spring Framework 6.2 terminou em 2026. Correções futuras podem exigir a **migração para o Spring Boot 4** (mudanças relevantes: Spring 7, Jackson 3, Hibernate 7, Security 7). Recomenda-se planejá-la.
 
 ---
@@ -272,18 +324,21 @@ Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRIT
 - **XSS** continua sendo o maior risco de front-end: o access token (15 min) está em memória e o refresh é `HttpOnly`, mas um XSS ainda poderia agir *como* o usuário enquanto a página está aberta. Mitigado por CSP sem script inline e ausência de HTML dinâmico; manter essa disciplina.
 - **HS256** (segredo compartilhado). Se outros serviços precisarem validar tokens, migrar para RS256/ES256 ou IdP.
 - **`MFA_ENCRYPTION_KEY`**: perder/trocar invalida os MFAs configurados; não há rotação automática de chave.
-- **Cadastro público** permite enumeração por "e-mail já cadastrado" (mitigada por limite por IP); produtos sensíveis devem desligar o cadastro ou usar convite.
-- Sem CAPTCHA/anti-bot, sem aviso por e-mail de login suspeito, sem política de expiração/histórico de senhas, sem exigência de MFA para ADMIN, sem verificação de senhas vazadas.
+- **Cadastro público** permite enumeração por "e-mail já cadastrado" (mitigada por limite por IP); o cadastro pode ser desligado, e a equipe entra por convite.
+- Sem CAPTCHA/anti-bot, sem aviso por e-mail de login suspeito, sem política de expiração/histórico de senhas, sem exigência de MFA para `ADMIN` (a tela Equipe mostra quem não ativou), sem verificação de senhas vazadas.
 - Cada request autenticado faz **1 consulta** de sessão (índice por PK) — escala bem, mas é um custo.
 - O IP registrado depende do proxy: **no Docker Desktop local aparece o gateway** (`172.x.0.1`), não o IP real. Em produção, o proxy/balanceador precisa repassar `X-Forwarded-For` corretamente.
 - O redirecionamento HTTP→HTTPS do override assume a porta 443 (produção); localmente acesse `https://localhost:8443` direto.
 
 **Produto/funcional**
-- Sem criação de tenants nem convite de usuários (auto-cadastro cai no tenant padrão).
-- Sem tela administrativa (auditoria só pela API); sem gestão de usuários/papéis pela interface (promoção a `ADMIN` é por SQL).
-- Papéis fixos `USER`/`ADMIN` (sem permissões granulares).
-- Jobs/tarefas assíncronas **não** carregam tenant automaticamente (devem receber e definir o `TenantContext`).
-- Os testes de integração dos módulos ParkingPro (`AuthIntegrationTest`) precisam ser executados com Docker antes do primeiro deploy.
+- **Sem cobrança por provedor de pagamento:** não há Pix, boleto nem cartão. A baixa depende da planilha ou de alguém.
+- Sem pagamento parcial (aceitar uma diferença quita a mensalidade inteira) e **sem estorno** de pagamento confirmado.
+- Papéis fixos, sem permissão por estacionamento.
+- O operador vê o valor da mensalidade e se o cliente está em dia, mas não o total em aberto, e não busca clientes por CPF/CNPJ (por tentativas ele descobriria os dígitos mascarados).
+- A auditoria só é consultada pela API: não há tela.
+- **LGPD:** não há prazo de retenção automático para clientes inativos nem para mensagens.
+- Tarefas agendadas não carregam tenant automaticamente: devem definir o `TenantContext` (veja `CobrancasVencidasJob`).
+- Os arquivos de `docs/exemplos/` usam os CPFs da demonstração antiga. Com dados de demonstração novos, as linhas caem em conferência.
 
 ---
 
@@ -292,13 +347,14 @@ Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRIT
 - **Aplicativo autenticador real** (Google/Microsoft Authenticator no celular): o TOTP foi validado pelos vetores da RFC 6238 e por um gerador independente, não por um app real.
 - **E-mail real**: só Mailpit (SMTP de testes). Entregabilidade, SPF/DKIM/DMARC e provedores reais não foram testados.
 - **HTTPS no navegador**: validado com `curl` e certificado autoassinado; o navegador não foi usado nesse modo.
-- **Execução agendada do CI** (toda segunda, 09:00 UTC): configurada, mas ainda não houve uma execução agendada. O Trivy do CI usa a versão fixa 0.58.0 (precisa ser atualizada manualmente de tempos em tempos).
-- **Proteção de branch** no GitHub (exigir CI verde antes de mesclar): não configurada.
-- **`HousekeepingJob`** (limpeza diária): sem teste automatizado.
-- **Frontend**: sem testes automatizados para as telas *esqueci/redefinir senha*, *confirmar e-mail* e *Segurança* (o fluxo foi exercitado manualmente no navegador).
+- **Execução agendada do CI** (toda segunda, 09:00 UTC): configurada; o resultado das execuções agendadas não foi conferido nesta revisão. O Trivy do CI usa a versão fixa 0.58.0 (precisa ser atualizada manualmente de tempos em tempos).
+- **Proteção de branch** no GitHub (exigir CI verde antes de mesclar): não conferida nesta revisão.
+- **Backup cifrado e cópia externa**: dependem de configurar certificado e destino no servidor; este documento não registra uma execução nem uma restauração a partir da cópia externa.
+- **`HousekeepingJob`** (limpeza diária): só a limpeza das notificações tem teste automatizado.
+- **Frontend**: sem testes automatizados para as telas *esqueci/redefinir senha*, *confirmar e-mail* e *Minha conta* (o fluxo foi exercitado manualmente no navegador), nem testes próprios para *Cobranças*, detalhe da cobrança, *Estacionamentos* e *Relatórios*.
 - **Carga/desempenho**, **teste de intrusão** e **revisão de segurança independente**: não realizados.
 - **Rodar contra o SQL Server local do usuário** (`GENERICOPRIVILEGIADO`): não executado (exigiria credenciais); há passo a passo no `README.md`.
-- Imagens/dependências foram varridas **hoje**; novas CVEs surgirão — por isso o CI roda toda segunda-feira.
+- Imagens/dependências: a varredura do §11 é de 2026-10-10; novas CVEs surgirão — por isso o CI roda toda segunda-feira.
 
 ---
 
@@ -307,8 +363,8 @@ Comandos reproduzíveis estão no `CLAUDE.md`/CI. Resultado final: **0 HIGH/CRIT
 ```bash
 cp .env.example .env            # troque DB_PASSWORD, APP_DB_PASSWORD, JWT_SECRET, MFA_ENCRYPTION_KEY
 docker compose up --build       # app :3000 · API :8080 · e-mails de teste :8025
-cd backend  && mvn verify                  # 50 testes (exige Docker)
-cd frontend && npx ng test --watch=false   # 24 testes
+cd backend  && mvn verify                  # exige Docker
+cd frontend && npx ng test --watch=false
 ```
 Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preencha `CLAUDE.md` e `docs/product/PRD.md`, siga o `launch-checklist.md`.
 
@@ -316,24 +372,26 @@ Novo produto: `scripts/init-project.ps1` renomeia pacote/artefato; depois preenc
 
 ## 15. Próximos passos recomendados (ordem sugerida)
 
-1. Ligar a proteção de branch no GitHub exigindo CI verde; atualizar a versão fixa do Trivy no `ci.yml` periodicamente.
-2. Planejar a migração para **Spring Boot 4** (remove as exceções do §11).
-3. Testar o MFA com um aplicativo real e o fluxo de e-mail com SMTP real.
-4. Decidir, por produto: cadastro aberto × convite; MFA obrigatório para `ADMIN`; criação de tenants.
-5. Telas administrativas (usuários, papéis, auditoria) e testes do frontend restantes.
-6. Auditoria em armazenamento externo imutável, se houver requisito regulatório.
-7. Revisão de segurança independente / teste de intrusão antes de abrir ao público.
+1. **Integração com o Asaas** (nada implementado). Começa com a conta própria em uma unidade, primeiro no sandbox. A chave é colada na tela de Configurações e guardada cifrada. Pix em destaque; boleto e cartão na página do Asaas. Multa de 2% e juros de 1% ao mês só se estiverem no contrato. O recebimento deve entrar por `PagamentoService`, com o número da cobrança em `chave_externa`.
+2. Configurar o backup cifrado fora do servidor e provar a restauração (`deploy/vps/README.md`).
+3. Planejar a migração para **Spring Boot 4** antes de 2027-03-31 (remove as exceções do `spring-webmvc`, §11).
+4. Definir retenção de clientes inativos e de conversas do WhatsApp.
+5. Decidir sobre MFA obrigatório para `ADMIN` e criar a tela de auditoria.
+6. Ligar a proteção de branch no GitHub exigindo CI verde; atualizar a versão fixa do Trivy no `ci.yml` periodicamente.
+7. Testar o MFA com um aplicativo real e o fluxo de e-mail com SMTP real.
+8. Revisão de segurança independente antes de abrir ao público.
 
 ---
 
 ## 16. Estrutura do repositório
 
 ```
-backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, atendimento/, dashboard/, demo/)
+backend/            API Spring Boot (auth/, user/, security/, tenant/, audit/, mail/, shared/, empresa/, cliente/, vaga/, mensalidade/, pagamento/, relatorio/, equipe/, notificacao/, atendimento/, dashboard/, demo/)
 frontend/           Angular (core/, layout/, features/, shared/) + nginx (nginx/*.conf) + Dockerfile
-database/           scripts/ (000–008), post/grants.sql, apply.sh, README.md
-docs/               ESTADO-ATUAL.md (este), adr/ (0001–0003), product/ (PRD, checklist de lançamento)
+database/           scripts/ (000–018), post/grants.sql, apply.sh, README.md
+docs/               ESTADO-ATUAL.md (este), GUIA-PRIMEIRO-ACESSO.md, adr/ (0001–0008), product/ (PRD, checklist de lançamento)
 infrastructure/https/  gerador de certificado autoassinado (teste local)
+deploy/vps/         publicação, backup e teste de restauração
 scripts/            init-project.ps1
 .github/            workflows/ci.yml, dependabot.yml
 docker-compose.yml · docker-compose.https.yml · .env.example · .trivyignore.yaml · CLAUDE.md · README.md

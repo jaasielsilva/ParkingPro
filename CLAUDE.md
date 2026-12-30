@@ -17,6 +17,7 @@ Estado completo da aplicação: `docs/ESTADO-ATUAL.md`.
 backend/                 API (pacote base com.jaasielsilva.parkingpro)
   auth/ (session, mfa, throttle, token)  user/  security/  tenant/  audit/  mail/  shared/
   empresa/ cliente/ vaga/ mensalidade/ pagamento/ (baixa + conciliação por CSV)  dashboard/  demo/ (dados de demonstração, off por padrão)
+  equipe/ (convite, papel, desativar)  relatorio/ (CSV e dados do titular)  notificacao/ (sino: um aviso por usuário, sem dado pessoal)
   atendimento/ (bot de WhatsApp: webhook público, canais meta/waha, outbox; ADR 0006)
 frontend/                SPA: core/ (api, auth, config, navegação, tema), layout/ (shell com sidebar escura),
                          features/ (telas), shared/
@@ -41,10 +42,10 @@ cd frontend && npx ng test --watch=false && npx ng build
 ## Regras do projeto
 1. **Não use Flyway/Liquibase.** O schema muda por script SQL novo em `database/scripts/`, revisado em PR.
 2. **Nunca edite um script já publicado.** `apply.sh` detecta mudança de checksum e falha. Crie o próximo número.
-3. Scripts sem `GO` e sem blocos `BEGIN...END` (o teste de integração os aplica via JDBC), com `-- Rollback:` no cabeçalho. Datas em UTC (`DATETIME2` + `SYSUTCDATETIME()`). Os testes aplicam automaticamente todos os `NNN_*.sql`.
+3. Scripts sem `GO` e sem blocos `BEGIN...END` (o teste de integração os aplica via JDBC), com `-- Rollback:` no cabeçalho. Coluna criada e usada no mesmo script exige `EXEC(N'...')` no uso (veja o `016`): o `sqlcmd` roda o arquivo em um lote só, e o teste via JDBC não pega esse erro. Datas em UTC (`DATETIME2` + `SYSUTCDATETIME()`). Os testes aplicam automaticamente todos os `NNN_*.sql`.
 4. Hibernate roda com `ddl-auto=validate`: entidade e script precisam bater (o teste de integração valida isso).
 5. Entidades JPA **nunca** saem pela API; use DTOs (`record`). Controller só recebe/responde; regra fica no Service; `@Transactional` no Service.
-6. Autorização no servidor (`SecurityConfig` + `@PreAuthorize`). Nunca confie em papel/ID/tenant vindo do cliente: a identidade vem de `@AuthenticationPrincipal AuthPrincipal`.
+6. Autorização no servidor (`SecurityConfig` + `@PreAuthorize`). Nunca confie em papel/ID/tenant vindo do cliente: a identidade vem de `@AuthenticationPrincipal AuthPrincipal`. Papéis: `USER` (operador: vagas, atendimento, clientes mascarados), `FINANCEIRO` (cobranças, recebimentos, clientes, relatórios), `ADMIN` (tudo); ver ADR 0008.
 7. **Multi-tenancy:** toda entidade de negócio estende `TenantScopedEntity` e todo repositório estende `TenantScopedRepository` (veja `empresa/`). Nunca use `EntityManager.find`/`getReferenceById` direto nelas: o Hibernate **não** filtra tenant nesses caminhos. Toda tabela de negócio tem `tenant_id NOT NULL` + FK + índice com `tenant_id` na frente. Todo módulo novo precisa de teste de isolamento entre dois tenants.
 8. Sem segredos no código, no `application.yml`, em logs ou commits. Configuração só por variável de ambiente.
 9. Erros saem como `ApiError` via `GlobalExceptionHandler`; nunca devolva stack trace, SQL ou mensagem de exceção interna.
@@ -59,7 +60,7 @@ cd frontend && npx ng test --watch=false && npx ng build
 - E-mail nunca é enviado direto: passa por `EmailOutbox` (ADR 0007).
 - Avisos e confirmações só pelo `FeedbackService` (`core/feedback/`, SweetAlert2); nunca `alert`/`confirm`/`prompt` do navegador. Erro e sucesso de tela entram por `<app-feedback>` (limpe o sinal antes de cada ação, senão a mesma mensagem não reaparece); `.form-error`/`.form-success` só para conteúdo fixo da página.
 - Chamadas HTTP sempre por `APP_CONFIG.apiBase` (`/api/v1`); o interceptor anexa o token, renova em 401 e marca `X-Requested-With`. **O access token fica só em memória**: não guarde token em `localStorage`/`sessionStorage`. O refresh token é cookie `HttpOnly` (o JS não o vê).
-- Guard e `roles` do menu são só UX; a autorização real é do backend.
+- Guard e `roles` do menu são só UX; a autorização real é do backend. Em teste de tela, use `comPapel(...)` de `core/auth/auth.testing.ts`.
 - Tema/cores em `src/styles.scss`. Padrão visual: componentes Angular Material, tokens `--mat-sys-*`, sem cor hardcoded. Classes globais de formulário: `.form-stack`, `.form-error`, `.form-success`, `.form-submit`, `.form-links`.
 - A CSP do nginx não permite estilo inline: não use `style="..."` em template (use classe CSS; `[style.x]` pode). Os `<style>` do Angular passam pelo nonce (`ngCspNonce` no `index.html` + `sub_filter` no `locations.conf`).
 - Não reative a otimização `inlineCritical` do build: ela injeta script inline e quebra a CSP do nginx.

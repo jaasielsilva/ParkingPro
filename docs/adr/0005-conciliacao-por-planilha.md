@@ -1,6 +1,6 @@
 # ADR 0005 — Reconciliação de pagamentos por planilha (CSV)
 
-**Status:** aceita · **Data:** 2026-12-14
+**Status:** aceita · **Data:** 2026-12-14 · Complementada pelo [ADR 0008](0008-papeis-e-seguranca-dos-pagamentos.md) (papéis, motivo para diferenças, repetição de baixa manual)
 
 ## Contexto
 O cliente controla os mensalistas em planilha e quer que o sistema reconheça o pagamento e dê baixa sem digitação. Não há integração bancária no escopo, e só as entradas interessam (as saídas pagam contas diversas).
